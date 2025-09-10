@@ -1,0 +1,132 @@
+package hackathon.naver.features.all_tasks
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import hackathon.naver.data.local.entity.Task
+import hackathon.naver.data.repository.TaskRepository
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import java.util.concurrent.TimeUnit
+
+class AllTasksViewModel(private val repository: TaskRepository) : ViewModel() {
+
+    private val allTasksFlow: StateFlow<List<Task>> = repository.allTasks.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000L),
+        initialValue = emptyList()
+    )
+
+    // Luồng dữ liệu cho FOCUS ZONE (Quan trọng & Khẩn cấp) - PUBLIC
+    val focusZoneTasks: StateFlow<List<Task>> = allTasksFlow.map { tasks ->
+        val fortyEightHoursInMillis = 48 * 60 * 60 * 1000
+        val currentTime = System.currentTimeMillis()
+
+        tasks.filter { task ->
+            task.isHighImpact && (task.deadline - currentTime) <= fortyEightHoursInMillis && task.status != "DONE"
+        }.sortedBy { it.deadline }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000L),
+        initialValue = emptyList()
+    )
+
+    // Luồng dữ liệu cho SCHEDULE (Quan trọng & Không khẩn cấp) - PUBLIC
+    val scheduleTasks: StateFlow<List<Task>> = allTasksFlow.map { tasks ->
+        val fortyEightHoursInMillis = 48 * 60 * 60 * 1000
+        val currentTime = System.currentTimeMillis()
+
+        tasks.filter { task ->
+            task.isHighImpact && (task.deadline - currentTime) > fortyEightHoursInMillis && task.status != "DONE"
+        }.sortedBy { it.deadline }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000L),
+        initialValue = emptyList()
+    )
+
+    // SỬA Ở ĐÂY: Cung cấp một StateFlow public cho màn hình All Tasks
+    // Nó sẽ chỉ đơn giản là trỏ đến flow gốc.
+    val allTasks: StateFlow<List<Task>> = allTasksFlow
+
+    // --- LOGIC MỚI CHO VUỐT & HOÀN TÁC ---
+
+    // Channel để gửi sự kiện một lần từ ViewModel đến UI
+    private val _snackbarEvent = Channel<SnackbarEvent>()
+    val snackbarEvent = _snackbarEvent.receiveAsFlow()
+
+    private var recentlyDeletedTask: Task? = null
+    private var deleteJob: Job? = null
+
+    /**
+     * Cập nhật trạng thái của task thành "DONE".
+     */
+    fun markTaskAsDone(task: Task) {
+        viewModelScope.launch {
+            val completionTime = System.currentTimeMillis()
+            val timeTakenInMillis = completionTime - task.createdAt
+            // Chuyển đổi từ mili-giây sang phút
+            val timeTakenInMinutes = TimeUnit.MILLISECONDS.toMinutes(timeTakenInMillis).toInt()
+
+            // Đảm bảo thời gian thực tế ít nhất là 1 phút để tránh chia cho 0
+            val actualTime = if (timeTakenInMinutes > 0) timeTakenInMinutes else 1
+
+            repository.update(task.copy(
+                status = "DONE",
+                actualTime = actualTime
+            ))
+        }
+    }
+
+    /**
+     * Bắt đầu quá trình xóa một task, cho phép hoàn tác.
+     */
+    fun deleteTaskWithUndo(task: Task) {
+        // Hủy bỏ tác vụ xóa trước đó nếu có
+        deleteJob?.cancel()
+
+        // Lưu task lại để có thể hoàn tác
+        recentlyDeletedTask = task
+
+        viewModelScope.launch {
+            // Xóa task khỏi database ngay lập tức (cách tiếp cận đơn giản hơn)
+            // Logic hoàn tác sẽ chèn lại task này.
+            repository.delete(task)
+
+            // Gửi sự kiện để UI hiển thị Snackbar
+            _snackbarEvent.send(SnackbarEvent.ShowUndoDeleteSnackbar(task.title))
+        }
+    }
+
+    /**
+     * Hoàn tác hành động xóa.
+     */
+    fun undoDelete() {
+        recentlyDeletedTask?.let { taskToRestore ->
+            viewModelScope.launch {
+                repository.insert(taskToRestore) // Chèn lại task đã xóa
+                recentlyDeletedTask = null // Xóa task tạm
+            }
+        }
+    }
+
+
+    // Các hàm CRUD giữ nguyên, chỉ cần đảm bảo chúng ta gọi chúng từ ViewModel này
+    // khi xử lý các sự kiện từ các màn hình tương ứng.
+    fun deleteTask(task: Task) = viewModelScope.launch {
+        repository.delete(task)
+    }
+}
+
+// Sealed class để định nghĩa các loại sự kiện Snackbar
+sealed class SnackbarEvent {
+    data class ShowUndoDeleteSnackbar(val taskTitle: String) : SnackbarEvent()
+}

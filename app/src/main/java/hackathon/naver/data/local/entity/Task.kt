@@ -14,5 +14,6 @@ data class Task(
     val actualTime: Int? = null,
     val category: String,
     val isHighImpact: Boolean,
-    val status: String
+    val status: String,
+    val createdAt: Long
 )
