@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import java.util.Calendar
 
 // UiState được mở rộng để quản lý toàn bộ màn hình
@@ -30,23 +33,48 @@ data class AddEditTaskUiState(
     // Trạng thái quản lý dialog
     val showDatePicker: Boolean = false,
     val showTimePicker: Boolean = false,
-    val showDeleteConfirmDialog: Boolean = false
+    val showDeleteConfirmDialog: Boolean = false,
+
+    val availableCategories: List<String> = emptyList()
 )
 
 class AddEditTaskViewModel(
     private val repository: TaskRepository
 ) : ViewModel() {
 
+    // Lấy danh sách category và đưa vào StateFlow
+    private val _availableCategories = repository.allCategories
+        .map { cats -> cats.map { it.name }.sorted() }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = emptyList()
+        )
+
     private var taskId: Int = -1
     private val _uiState = MutableStateFlow(AddEditTaskUiState())
     val uiState: StateFlow<AddEditTaskUiState> = _uiState.asStateFlow()
+
+    init {
+        // Kết hợp state của các trường nhập liệu với danh sách category
+        viewModelScope.launch {
+            _availableCategories.collect { categories ->
+                _uiState.update { it.copy(availableCategories = categories) }
+            }
+        }
+    }
 
     fun loadTaskById(id: Int) {
         if (id == this.taskId) return
         this.taskId = id
 
         if (id == -1) {
-            _uiState.value = AddEditTaskUiState(isNewTask = true)
+            _uiState.update {
+                it.copy(
+                    isNewTask = true,
+                    category = _availableCategories.value.firstOrNull() ?: "Cá nhân"
+                )
+            }
         } else {
             viewModelScope.launch {
                 val task = repository.getTaskById(id)

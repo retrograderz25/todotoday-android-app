@@ -1,50 +1,46 @@
+// Vị trí: features/shared/TaskListView.kt
+
 package hackathon.naver.features.shared
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hackathon.naver.data.local.entity.Task
 import hackathon.naver.features.all_tasks.AllTasksViewModel
 import hackathon.naver.ui.components.SwipeableTask
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.MaterialTheme
-import hackathon.naver.features.shared.toDisplayInfo
-
 
 @Composable
 fun TaskListView(
-    tasks: List<Task>,
+    // SỬA Ở ĐÂY: Nhận vào List<TaskDisplayInfo>
+    taskDisplayInfos: List<TaskDisplayInfo>,
     viewModel: AllTasksViewModel,
     onTaskClick: (Task) -> Unit
 ) {
-    val warningColor = MaterialTheme.colorScheme.tertiary
-    val errorColor = MaterialTheme.colorScheme.error
-    val starIcon = Icons.Filled.Star
-    val fireIcon = Icons.Filled.LocalFireDepartment
-
+    val expandedTaskId by viewModel.expandedTaskId.collectAsStateWithLifecycle()
     LazyColumn(
-        modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
+        modifier = Modifier.padding(horizontal = 8.dp) // Xóa padding ở đây để mỗi màn hình tự quyết định
     ) {
         items(
-            items = tasks,
-            key = { task -> task.id } // Cung cấp key để có animation mượt mà
-        ) { task ->
-            val displayInfo = task.toDisplayInfo(
-                warningColor = warningColor,
-                errorColor = errorColor,
-                starIcon = starIcon,
-                fireIcon = fireIcon
-            )
+            items = taskDisplayInfos, // Sử dụng danh sách mới
+            key = { displayInfo -> displayInfo.task.id } // Key vẫn là task.id
+        ) { displayInfo ->
             SwipeableTask(
                 displayInfo = displayInfo,
                 onSwipeToComplete = { viewModel.markTaskAsDone(it) },
                 onSwipeToDelete = { viewModel.deleteTaskWithUndo(it) },
-                onClick = { onTaskClick(it) }
+                // 2. Cung cấp trạng thái mở rộng cho mỗi card
+                isExpanded = displayInfo.task.id == expandedTaskId,
+
+                // 3. Khi người dùng nhấn 1 lần (onExpand), gọi hàm trong ViewModel
+                onExpand = { viewModel.onTaskCardExpanded(displayInfo.task.id) },
+
+                // 4. Khi người dùng nhấn giữ/đúp (onEdit), gọi lambda onTaskClick để điều hướng
+                onEdit = { onTaskClick(displayInfo.task) }
             )
         }
     }

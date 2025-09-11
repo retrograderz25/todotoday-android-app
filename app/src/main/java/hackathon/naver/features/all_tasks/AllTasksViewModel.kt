@@ -12,12 +12,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
+
 class AllTasksViewModel(private val repository: TaskRepository) : ViewModel() {
+
+    fun updateTask(task: Task) {
+        viewModelScope.launch {
+            repository.insert(task) // Room's insert with OnConflictStrategy.REPLACE acts as an upsert (update/insert)
+        }
+    }
 
     private val allTasksFlow: StateFlow<List<Task>> = repository.allTasks.stateIn(
         scope = viewModelScope,
@@ -118,7 +127,12 @@ class AllTasksViewModel(private val repository: TaskRepository) : ViewModel() {
         }
     }
 
+    private val _expandedTaskId = MutableStateFlow<Int?>(null)
+    val expandedTaskId: StateFlow<Int?> = _expandedTaskId.asStateFlow()
 
+    fun onTaskCardExpanded(taskId: Int) {
+        _expandedTaskId.value = if (_expandedTaskId.value == taskId) null else taskId
+    }
     // Các hàm CRUD giữ nguyên, chỉ cần đảm bảo chúng ta gọi chúng từ ViewModel này
     // khi xử lý các sự kiện từ các màn hình tương ứng.
     fun deleteTask(task: Task) = viewModelScope.launch {

@@ -20,14 +20,6 @@ import hackathon.naver.ui.theme.AppTheme
 
 class MainActivity : ComponentActivity() {
 
-    // Sử dụng by viewModels để khởi tạo ViewModel một cách an toàn theo vòng đời của Activity
-    private val allTasksViewModel: AllTasksViewModel by viewModels {
-        // Đây là nơi chúng ta xây dựng chuỗi phụ thuộc
-        val database = AppDatabase.getDatabase(application)
-        val repository = TaskRepository(database.taskDao())
-        AllTasksViewModelFactory(repository)
-    }
-
     @RequiresApi(Build.VERSION_CODES.O)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

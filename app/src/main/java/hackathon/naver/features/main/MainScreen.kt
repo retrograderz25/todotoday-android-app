@@ -2,6 +2,8 @@ package hackathon.naver.features.main
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -18,8 +20,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.ColorScheme
 import hackathon.naver.features.stats.StatsScreen
 import hackathon.naver.features.stats.StatsViewModel
 import hackathon.naver.features.stats.StatsViewModelFactory
@@ -34,6 +36,14 @@ import androidx.compose.material3.SnackbarResult
 import hackathon.naver.features.all_tasks.SnackbarEvent
 import hackathon.naver.features.shared.TaskListView
 import hackathon.naver.ui.theme.PrimaryBlue
+import hackathon.naver.features.focus_zone.FocusZoneScreen
+import hackathon.naver.features.focus_zone.FocusZoneViewModel
+import hackathon.naver.features.shared.toDisplayInfo
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import hackathon.naver.navigation.AppRoutes
+import hackathon.naver.ui.theme.AccentYellow
 
 // Định nghĩa các route cho các tab
 sealed class BottomBarScreen(
@@ -54,10 +64,18 @@ sealed class BottomBarScreen(
 fun MainScreen(
     mainNavController: NavHostController, // NavController từ AppNavigation để điều hướng ra ngoài
     allTasksViewModel: AllTasksViewModel, // Đổi tên cho rõ ràng
-    statsViewModel: StatsViewModel // Thêm StatsViewModel
+    statsViewModel: StatsViewModel, // Thêm StatsViewModel
+    focusZoneViewModel: FocusZoneViewModel
 ) {
     val bottomNavController = rememberNavController() // NavController riêng cho các tab
     val snackbarHostState = remember { SnackbarHostState() }
+    val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+
+    val warningColor = MaterialTheme.colorScheme.tertiary
+    val errorColor = MaterialTheme.colorScheme.error
+    val starIcon = Icons.Filled.Star
+    val fireIcon = Icons.Filled.LocalFireDepartment
 
     // Lắng nghe sự kiện từ ViewModel để hiển thị Snackbar
     LaunchedEffect(key1 = Unit) {
@@ -89,16 +107,30 @@ fun MainScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { mainNavController.navigate("${hackathon.naver.navigation.AppRoutes.ADD_EDIT_TASK}/-1") },
-                containerColor = hackathon.naver.ui.theme.AccentYellow
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add Task", tint = Color.Black)
+                // FAB Tìm kiếm - chỉ hiển thị ở Focus và Schedule
+                if (currentRoute == BottomBarScreen.FocusZone.route || currentRoute == BottomBarScreen.Schedule.route) {
+                    SmallFloatingActionButton(
+                        onClick = { mainNavController.navigate(AppRoutes.SEARCH) },
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = "Search Tasks")
+                    }
+                }
+
+                // FAB Thêm mới (FAB chính)
+                FloatingActionButton(
+                    onClick = { mainNavController.navigate("${AppRoutes.ADD_EDIT_TASK}/-1") },
+                    containerColor = AccentYellow
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Add Task", tint = Color.Black)
+                }
             }
         },
-        bottomBar = {
-            BottomNavigationBar(navController = bottomNavController)
-        }
+        bottomBar = { BottomNavigationBar(navController = bottomNavController) }
     ) { innerPadding ->
         NavHost(
             navController = bottomNavController,
@@ -110,16 +142,24 @@ fun MainScreen(
             }
 
             composable(BottomBarScreen.FocusZone.route) {
-                // Sửa lại màn hình FocusZone, không gọi trực tiếp nữa
-                TaskListView(
-                    tasks = allTasksViewModel.focusZoneTasks.collectAsState().value,
-                    viewModel = allTasksViewModel,
+                FocusZoneScreen(
+                    focusZoneViewModel = focusZoneViewModel, // <-- TRUYỀN VÀO ĐÂY
+                    allTasksViewModel = allTasksViewModel,
                     onTaskClick = onTaskClick
                 )
             }
             composable(BottomBarScreen.Schedule.route) {
+                val scheduleTasks by allTasksViewModel.scheduleTasks.collectAsState()
+                val displayInfos = scheduleTasks.map {
+                    it.toDisplayInfo(
+                        warningColor,
+                        errorColor,
+                        starIcon,
+                        fireIcon
+                    )
+                }
                 TaskListView(
-                    tasks = allTasksViewModel.scheduleTasks.collectAsState().value,
+                    taskDisplayInfos = displayInfos,
                     viewModel = allTasksViewModel,
                     onTaskClick = onTaskClick
                 )
@@ -131,8 +171,11 @@ fun MainScreen(
                 StatsScreen(viewModel = statsViewModel)
             }
             composable(BottomBarScreen.AllTasks.route) {
+                val allTasks by allTasksViewModel.allTasks.collectAsState()
+                val displayInfos =
+                    allTasks.map { it.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon) }
                 TaskListView(
-                    tasks = allTasksViewModel.allTasks.collectAsState().value,
+                    taskDisplayInfos = displayInfos,
                     viewModel = allTasksViewModel,
                     onTaskClick = onTaskClick
                 )

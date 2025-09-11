@@ -66,6 +66,17 @@ fun AddEditTaskScreen(
                     }
                 },
                 actions = {
+                    TextButton(
+                        onClick = viewModel::saveTask,
+                        enabled = uiState.isSaveButtonEnabled
+                    ) {
+                        Text(
+                            text = "LƯU",
+                            color = if (uiState.isSaveButtonEnabled) Color.White else Color.White.copy(
+                                alpha = 0.5f
+                            )
+                        )
+                    }
                     // Chỉ hiển thị nút Xóa ở chế độ Edit
                     if (!uiState.isNewTask) {
                         IconButton(onClick = { viewModel.showDeleteConfirmDialog(true) }) {
@@ -75,23 +86,7 @@ fun AddEditTaskScreen(
                 }
             )
         },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = viewModel::saveTask,
-                // Trạng thái enabled vẫn được điều khiển bởi ViewModel
-                // Modifier.animateContentSize() sẽ làm hiệu ứng co/giãn mượt mà
-                modifier = Modifier.animateContentSize(),
-                // Vô hiệu hóa FAB nếu isSaveButtonEnabled là false
-                containerColor = if (uiState.isSaveButtonEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = if (uiState.isSaveButtonEnabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-            ) {
-                Icon(imageVector = Icons.Default.Done, contentDescription = "Save Task")
-                // Chỉ hiển thị text khi FAB không bị thu nhỏ (có thể tùy chỉnh)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("LƯU")
-            }
-        },
-        floatingActionButtonPosition = FabPosition.End
+//
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -107,7 +102,9 @@ fun AddEditTaskScreen(
                 value = uiState.title,
                 onValueChange = viewModel::onTitleChange,
                 label = { Text("Tiêu đề *") },
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester),
                 singleLine = true,
                 isError = uiState.title.isBlank()
             )
@@ -121,6 +118,7 @@ fun AddEditTaskScreen(
             // Phân loại
             CategorySelector(
                 selectedCategory = uiState.category,
+                availableCategories = uiState.availableCategories,
                 onCategorySelected = viewModel::onCategoryChange
             )
 
@@ -145,18 +143,12 @@ fun AddEditTaskScreen(
                 value = uiState.description,
                 onValueChange = viewModel::onDescriptionChange,
                 label = { Text("Mô tả") },
-                modifier = Modifier.fillMaxWidth().height(120.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(120.dp)
             )
 
-            // Nút Lưu
-//            Button(
-//                onClick = viewModel::saveTask,
-//                modifier = Modifier.fillMaxWidth().height(50.dp),
-//                enabled = uiState.isSaveButtonEnabled
-//            ) {
-//                Text("LƯU")
-//            }
-            Spacer(modifier = Modifier.height(80.dp)) // Spacer cuối
+
         }
     }
 }
@@ -168,7 +160,10 @@ private fun DeadlineSelector(deadline: Long, onClick: () -> Unit) {
     Column {
         Text("Deadline", style = MaterialTheme.typography.labelLarge)
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Default.DateRange, contentDescription = "Select Deadline")
@@ -180,8 +175,12 @@ private fun DeadlineSelector(deadline: Long, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CategorySelector(selectedCategory: String, onCategorySelected: (String) -> Unit) {
-    val categories = listOf("Học tập", "Dự án nhóm", "Việc làm thêm", "Cá nhân")
+private fun CategorySelector(
+    selectedCategory: String,
+    availableCategories: List<String>,
+    onCategorySelected: (String) -> Unit
+) {
+//    val categories = listOf("Học tập", "Dự án nhóm", "Việc làm thêm", "Cá nhân")
     var expanded by remember { mutableStateOf(false) }
 
     Column {
@@ -195,13 +194,15 @@ private fun CategorySelector(selectedCategory: String, onCategorySelected: (Stri
                 onValueChange = {},
                 readOnly = true,
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                modifier = Modifier.fillMaxWidth().menuAnchor()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .menuAnchor()
             )
             ExposedDropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false }
             ) {
-                categories.forEach { category ->
+                availableCategories.forEach { category ->
                     DropdownMenuItem(
                         text = { Text(category) },
                         onClick = {
@@ -232,8 +233,10 @@ private fun ImpactSwitch(isHighImpact: Boolean, onCheckedChange: (Boolean) -> Un
 private fun HandleDialogs(viewModel: AddEditTaskViewModel, uiState: AddEditTaskUiState) {
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = uiState.deadline)
     val timePickerState = rememberTimePickerState(
-        initialHour = Calendar.getInstance().apply { timeInMillis = uiState.deadline }.get(Calendar.HOUR_OF_DAY),
-        initialMinute = Calendar.getInstance().apply { timeInMillis = uiState.deadline }.get(Calendar.MINUTE)
+        initialHour = Calendar.getInstance().apply { timeInMillis = uiState.deadline }
+            .get(Calendar.HOUR_OF_DAY),
+        initialMinute = Calendar.getInstance().apply { timeInMillis = uiState.deadline }
+            .get(Calendar.MINUTE)
     )
 
     if (uiState.showDatePicker) {

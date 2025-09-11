@@ -1,6 +1,8 @@
 package hackathon.naver.util
 
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -10,5 +12,12 @@ object DateFormatter {
 
     fun formatDate(timestamp: Long): String {
         return format.format(Date(timestamp))
+    }
+
+    fun formatDate(date: LocalDate): String {
+        // Chuyển LocalDate về đầu ngày (00:00) theo múi giờ hệ thống
+        // Sau đó lấy ra timestamp dạng Long
+        val timestamp = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        return formatDate(timestamp) // Gọi lại hàm cũ để định dạng
     }
 }

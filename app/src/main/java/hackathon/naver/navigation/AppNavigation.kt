@@ -28,12 +28,18 @@ import hackathon.naver.features.all_tasks.AllTasksViewModelFactory
 import hackathon.naver.features.main.MainScreen
 import hackathon.naver.features.stats.StatsViewModel
 import hackathon.naver.features.stats.StatsViewModelFactory
+import hackathon.naver.features.focus_zone.FocusZoneViewModel
+import hackathon.naver.features.focus_zone.FocusZoneViewModelFactory
+import hackathon.naver.features.search.SearchScreen
+import hackathon.naver.features.search.SearchViewModel
+import hackathon.naver.features.search.SearchViewModelFactory
 
 // Định nghĩa các route cho ứng dụng
 object AppRoutes {
     const val MAIN = "main"
-    const val ALL_TASKS = "all_tasks"
+//    const val ALL_TASKS = "all_tasks"
     const val ADD_EDIT_TASK = "add_edit_task"
+    const val SEARCH = "search"
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -43,12 +49,16 @@ fun AppNavigation(
 ) {
     // Khởi tạo các dependency cần thiết ở cấp cao nhất của navigation
     val context = LocalContext.current.applicationContext
-    val repository = TaskRepository(AppDatabase.getDatabase(context).taskDao())
+    val database = AppDatabase.getDatabase(context)
+    val repository = TaskRepository(database.taskDao(), database.categoryDao())
     val allTasksViewModel: AllTasksViewModel =
         viewModel(factory = AllTasksViewModelFactory(repository))
     val statsViewModel: StatsViewModel = viewModel(factory = StatsViewModelFactory(repository))
+    val focusZoneViewModel: FocusZoneViewModel = viewModel(factory = FocusZoneViewModelFactory(repository))
+    val searchViewModel: SearchViewModel = viewModel(factory = SearchViewModelFactory(repository))
 
     val animationTime: Int = 300
+
     NavHost(
         navController = navController,
         startDestination = AppRoutes.MAIN,
@@ -82,7 +92,19 @@ fun AppNavigation(
             MainScreen(
                 mainNavController = navController,
                 allTasksViewModel = allTasksViewModel,
-                statsViewModel = statsViewModel
+                statsViewModel = statsViewModel,
+                focusZoneViewModel = focusZoneViewModel
+            )
+        }
+
+        composable(route = AppRoutes.SEARCH) {
+            SearchScreen(
+                viewModel = searchViewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onTaskClick = { task ->
+                    // Điều hướng đến màn hình edit từ kết quả tìm kiếm
+                    navController.navigate("${AppRoutes.ADD_EDIT_TASK}/${task.id}")
+                }
             )
         }
 

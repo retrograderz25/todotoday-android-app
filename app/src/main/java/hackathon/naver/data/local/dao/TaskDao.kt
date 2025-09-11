@@ -2,6 +2,7 @@ package hackathon.naver.data.local.dao
 
 import androidx.room.*
 import hackathon.naver.data.local.entity.Task
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -20,4 +21,7 @@ interface TaskDao {
 
     @Query("SELECT * from tasks WHERE id = :id")
     suspend fun getTaskById(id: Int): Task?
+
+    @RawQuery
+    suspend fun searchTasksRaw(query: SupportSQLiteQuery): List<Task>
 }
