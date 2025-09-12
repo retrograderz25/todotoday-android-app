@@ -12,12 +12,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
+
+enum class ScheduleViewMode {
+    SCHEDULE, ALL_TASKS
+}
 
 
 class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
@@ -139,6 +145,43 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
     fun deleteTask(task: Task) = viewModelScope.launch {
         repository.delete(task)
     }
+
+    // --- LOGIC MỚI CHO CHẾ ĐỘ XEM KÉP ---
+
+    // 1. State để quản lý chế độ xem hiện tại
+    private val _currentViewMode = MutableStateFlow(ScheduleViewMode.SCHEDULE)
+    val currentViewMode: StateFlow<ScheduleViewMode> = _currentViewMode.asStateFlow()
+
+    // 2. Luồng dữ liệu cho chế độ xem "Tất cả Nhiệm vụ"
+    private val allPendingTasks: Flow<List<Task>> = allTasksFlow.map { tasks ->
+        tasks
+            .filter { it.status != "DONE" } // Lấy cả INBOX và TODO
+            .sortedBy { it.deadline } // Sắp xếp theo deadline
+    }
+
+    // 3. Luồng dữ liệu chính cho UI, tự động chuyển đổi dựa trên chế độ xem
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val displayedTasksOnScheduleTab: StateFlow<List<Task>> = currentViewMode
+        .flatMapLatest { viewMode ->
+            when (viewMode) {
+                ScheduleViewMode.SCHEDULE -> scheduleTasks // Dùng lại flow scheduleTasks đã có
+                ScheduleViewMode.ALL_TASKS -> allPendingTasks
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = emptyList()
+        )
+
+    // 4. Hàm để UI gọi khi người dùng nhấn nút chuyển đổi
+    fun toggleScheduleViewMode() {
+        _currentViewMode.value = when (_currentViewMode.value) {
+            ScheduleViewMode.SCHEDULE -> ScheduleViewMode.ALL_TASKS
+            ScheduleViewMode.ALL_TASKS -> ScheduleViewMode.SCHEDULE
+        }
+    }
+
 }
 
 // Sealed class để định nghĩa các loại sự kiện Snackbar
