@@ -4,6 +4,7 @@ package hackathon.naver.navigation
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import hackathon.naver.features.shared.SharedAppBarViewModel
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -59,6 +60,14 @@ fun AppNavigation(
     val statsViewModel: StatsViewModel = viewModel(factory = StatsViewModelFactory(repository))
     val focusZoneViewModel: FocusZoneViewModel = viewModel(factory = FocusZoneViewModelFactory(repository))
     val searchViewModel: SearchViewModel = viewModel(factory = SearchViewModelFactory(repository))
+    val sharedAppBarViewModel: SharedAppBarViewModel = viewModel(
+        factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return SharedAppBarViewModel(repository) as T
+            }
+        }
+    )
 
     val animationTime: Int = 300
 
@@ -97,6 +106,7 @@ fun AppNavigation(
                 allTasksViewModel = allTasksViewModel,
                 statsViewModel = statsViewModel,
                 focusZoneViewModel = focusZoneViewModel,
+                sharedAppBarViewModel = sharedAppBarViewModel,
                 settingsDataStore = settingsDataStore
             )
         }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -24,11 +25,14 @@ import hackathon.naver.features.all_tasks.AllTasksViewModel
 import io.github.boguszpawlowski.composecalendar.day.DayState
 import io.github.boguszpawlowski.composecalendar.selection.SelectionState
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import hackathon.naver.features.shared.toDisplayInfo
 import hackathon.naver.ui.components.SwipeableTask
 import hackathon.naver.util.DateFormatter
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Calendar
 
 @Composable
 fun CalendarScreen(
@@ -37,13 +41,12 @@ fun CalendarScreen(
 ) {
     val allTasks by viewModel.allTasks.collectAsState()
     val calendarState = rememberSelectableCalendarState(
+        initialSelection = listOf(LocalDate.now()), // Tự động chọn ngày hôm nay
         initialSelectionMode = SelectionMode.Single,
     )
 
-    // <<< THÊM MỚI: State để quản lý card nào đang được mở rộng (expanded)
     var expandedTaskId by remember { mutableStateOf<Int?>(null) }
 
-    // Tạo một Set chứa các ngày có deadline để tra cứu nhanh hơn
     val daysWithEvents by remember(allTasks) {
         derivedStateOf {
             allTasks.map { task ->
@@ -54,7 +57,6 @@ fun CalendarScreen(
         }
     }
 
-    // Lọc ra danh sách các task có deadline vào ngày được chọn trên lịch
     val tasksForSelectedDate by remember(allTasks, calendarState.selectionState.selection) {
         derivedStateOf {
             val selectedDate = calendarState.selectionState.selection.firstOrNull()
@@ -71,6 +73,21 @@ fun CalendarScreen(
         }
     }
 
+    // <<< THÊM MỚI: Tạo danh sách các task quá hạn
+    val overdueTasks by remember(allTasks) {
+        derivedStateOf {
+            val startOfToday = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+
+            allTasks.filter { it.deadline < startOfToday && it.status != "DONE" }
+                .sortedBy { it.deadline } // Sắp xếp task quá hạn lâu nhất lên đầu
+        }
+    }
+
     val warningColor = MaterialTheme.colorScheme.tertiary
     val errorColor = MaterialTheme.colorScheme.error
     val starIcon = Icons.Filled.Star
@@ -79,10 +96,8 @@ fun CalendarScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            // <<< THAY ĐỔI: Áp dụng màu nền từ theme
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Lịch
         SelectableCalendar(
             calendarState = calendarState,
             dayContent = { dayState ->
@@ -93,58 +108,79 @@ fun CalendarScreen(
             }
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Tiêu đề cho danh sách công việc
-        val selectedDate = calendarState.selectionState.selection.firstOrNull()
-        if (selectedDate != null) {
-            Text(
-                text = "Công việc ngày: ${DateFormatter.formatDate(selectedDate)}",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-        }
-
-        // Danh sách task cho ngày được chọn
-        if (tasksForSelectedDate.isNotEmpty()) {
-            // <<< THAY ĐỔI: Tích hợp SwipeableTask vào LazyColumn
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = 16.dp)
-            ) {
-                items(tasksForSelectedDate, key = { it.id }) { task ->
-                    val displayInfo = task.toDisplayInfo(
-                        warningColor = warningColor,
-                        errorColor = errorColor,
-                        starIcon = starIcon,
-                        fireIcon = fireIcon
+        // Sử dụng LazyColumn cho toàn bộ phần còn lại để có thể cuộn chung
+        LazyColumn(
+            contentPadding = PaddingValues(bottom = 16.dp)
+        ) {
+            // --- Khu vực Task cho ngày được chọn ---
+            val selectedDate = calendarState.selectionState.selection.firstOrNull()
+            if (selectedDate != null) {
+                item {
+                    Text(
+                        text = "Công việc ngày: ${DateFormatter.formatDate(selectedDate)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
+                }
+            }
 
+            if (tasksForSelectedDate.isNotEmpty()) {
+                items(tasksForSelectedDate, key = { "selected_${it.id}" }) { task ->
+                    val displayInfo = task.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon)
                     SwipeableTask(
                         displayInfo = displayInfo,
                         isExpanded = task.id == expandedTaskId,
-                        onSwipeToComplete = { taskToComplete ->
-                            // Tạo một bản sao của task và thay đổi trạng thái
-                            val updatedTask = taskToComplete.copy(status = "DONE")
-                            viewModel.updateTask(updatedTask)
-                        },
+                        onSwipeToComplete = { viewModel.markTaskAsDone(it) },
                         onSwipeToDelete = { viewModel.deleteTask(it) },
-                        onExpand = {
-                            // Nếu nhấn vào task đang mở thì đóng lại, nếu không thì mở task mới
-                            expandedTaskId = if (task.id == expandedTaskId) null else task.id
-                        },
-                        onEdit = { onTaskClick(task) } // Nhấn giữ/đúp sẽ mở màn hình Edit
+                        onExpand = { expandedTaskId = if (task.id == expandedTaskId) null else task.id },
+                        onEdit = { onTaskClick(task) }
                     )
+                }
+            }
+
+            // --- Khu vực Task đã quá hạn ---
+            if (overdueTasks.isNotEmpty()) {
+                item {
+                    Divider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    Text(
+                        text = "Đã quá hạn (${overdueTasks.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+
+                items(overdueTasks, key = { "overdue_${it.id}" }) { task ->
+                    val displayInfo = task.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon)
+                    SwipeableTask(
+                        displayInfo = displayInfo,
+                        isExpanded = task.id == expandedTaskId,
+                        onSwipeToComplete = { viewModel.markTaskAsDone(it) },
+                        onSwipeToDelete = { viewModel.deleteTask(it) },
+                        onExpand = { expandedTaskId = if (task.id == expandedTaskId) null else task.id },
+                        onEdit = { onTaskClick(task) }
+                    )
+                }
+            }
+
+            // --- Trạng thái rỗng cuối cùng ---
+            if (tasksForSelectedDate.isEmpty() && overdueTasks.isEmpty() && selectedDate != null) {
+                item {
+                    Box(modifier = Modifier.fillParentMaxHeight(0.5f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Ngày này không có công việc nào.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/**
-Một Composable tùy chỉnh để hiển thị một ngày trên lịch,
-kèm theo một chấm chỉ báo nếu ngày đó có sự kiện.
- */
 @Composable
 private fun DayContentWithIndicator(
     state: DayState<out SelectionState>,
@@ -153,23 +189,19 @@ private fun DayContentWithIndicator(
 ) {
     Box(
         modifier = modifier.padding(2.dp),
-        contentAlignment = Alignment.TopCenter // Căn giữa cho đẹp hơn
+        contentAlignment = Alignment.TopCenter
     ) {
-        // Hiển thị số ngày mặc định
         DefaultDay(
             state = state,
             modifier = Modifier.fillMaxWidth()
         )
-
-        // Nếu có sự kiện, vẽ một chấm nhỏ bên dưới
         if (hasEvent) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter) // Đặt chấm ở dưới cho rõ ràng
+                    .align(Alignment.BottomCenter)
                     .padding(bottom = 4.dp)
                     .size(6.dp)
                     .clip(CircleShape)
-                    // <<< THAY ĐỔI: Dùng màu primary từ theme
                     .background(MaterialTheme.colorScheme.primary)
             )
         }

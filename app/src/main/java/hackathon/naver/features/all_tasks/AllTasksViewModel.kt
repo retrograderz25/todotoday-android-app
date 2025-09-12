@@ -90,7 +90,8 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
 
             repository.update(task.copy(
                 status = "DONE",
-                actualTime = actualTime
+                actualTime = actualTime,
+                completedAt = completionTime
             ))
         }
     }

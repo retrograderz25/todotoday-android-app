@@ -16,5 +16,6 @@ data class Task(
     val isHighImpact: Boolean,
     val status: String,
     val createdAt: Long,
-    val reminderMinutesBefore: Int? = null
+    val reminderMinutesBefore: Int? = null,
+    val completedAt: Long? = null
 )

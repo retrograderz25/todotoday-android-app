@@ -2,6 +2,16 @@ package hackathon.naver.features.main
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.ExperimentalFoundationApi // <<< THÊM CÁC IMPORT NÀY
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -53,11 +63,21 @@ import hackathon.naver.util.SettingsDataStore
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.foundation.background // <<< THÊM các import này
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import hackathon.naver.features.shared.SharedAppBarViewModel
 
+
+private val screens = listOf(
+    BottomBarScreen.FocusZone,
+    BottomBarScreen.Schedule,
+    BottomBarScreen.Calendar,
+    BottomBarScreen.Profile,
+)
 
 // Định nghĩa các route cho các tab
 sealed class BottomBarScreen(
@@ -82,6 +102,7 @@ fun MainScreen(
     allTasksViewModel: AllTasksViewModel, // Đổi tên cho rõ ràng
     statsViewModel: StatsViewModel, // Thêm StatsViewModel
     focusZoneViewModel: FocusZoneViewModel,
+    sharedAppBarViewModel: SharedAppBarViewModel,
     settingsDataStore: SettingsDataStore
 ) {
     val bottomNavController = rememberNavController() // NavController riêng cho các tab
@@ -126,13 +147,21 @@ fun MainScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = { Text("Smart Focus Assistant") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = PrimaryBlue,
-                    titleContentColor = Color.White
+            // <<< LOGIC MỚI: Chọn AppBar để hiển thị
+            val currentScreen = screens.find { it.route == currentRoute }
+            if (currentScreen != null && currentScreen !is BottomBarScreen.Profile) {
+                // Hiển thị Dynamic AppBar cho các màn hình chính
+                DynamicAppBar(viewModel = sharedAppBarViewModel, title = currentScreen.title)
+            } else {
+                // Hiển thị AppBar tiêu chuẩn cho Profile
+                TopAppBar(
+                    title = { Text("Cá nhân & Cài đặt") },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = PrimaryBlue,
+                        titleContentColor = Color.White
+                    )
                 )
-            )
+            }
         },
         floatingActionButton = {
             Column(
@@ -287,6 +316,107 @@ fun BottomNavigationBar(
                     label = { Text(screen.title) }
                 )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DynamicAppBar(
+    viewModel: SharedAppBarViewModel,
+    title: String
+) {
+    val uiState by viewModel.appBarUiState.collectAsState()
+
+    TopAppBar(
+        title = { Text(title) },
+        actions = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(end = 8.dp)
+            ) {
+                // Chip "Còn lại" -> Ánh xạ với màu Tertiary (AccentYellow)
+                if (uiState.remainingToday > 0) {
+                    StatChip(
+                        value = uiState.remainingToday,
+                        tooltipText = "Còn lại trong ngày",
+                        // <<< THAY ĐỔI: Sử dụng màu từ Theme
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        borderColor = MaterialTheme.colorScheme.tertiary
+                    )
+                }
+                // Chip "Đã xong" -> Ánh xạ với màu Primary (PrimaryBlue)
+                if (uiState.completedToday > 0) {
+                    StatChip(
+                        value = uiState.completedToday,
+                        tooltipText = "Đã hoàn thành hôm nay",
+                        // <<< THAY ĐỔI: Sử dụng màu từ Theme
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        borderColor = MaterialTheme.colorScheme.primary
+                    )
+                }
+                // Chip "Quá hạn" -> Ánh xạ với màu Error (ErrorRed)
+                if (uiState.overdue > 0) {
+                    StatChip(
+                        value = uiState.overdue,
+                        tooltipText = "Quá hạn",
+                        // <<< THAY ĐỔI: Sử dụng màu từ Theme
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        borderColor = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        // Phần này giữ nguyên màu PrimaryBlue cứng vì nó là màu thương hiệu của TopBar
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = PrimaryBlue,
+            titleContentColor = Color.White
+        )
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun StatChip(
+    value: Int,
+    tooltipText: String,
+    containerColor: Color,
+    contentColor: Color,
+    // <<< THÊM MỚI: Tham số cho màu viền
+    borderColor: Color
+) {
+    val tooltipState = rememberTooltipState()
+
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(tooltipText) } },
+        state = tooltipState
+    ) {
+        Box(
+            modifier = Modifier
+                .height(32.dp)
+                // <<< THAY ĐỔI: Thêm Modifier.border
+                .border(
+                    width = 1.5.dp,
+                    color = borderColor, // Sử dụng màu viền được truyền vào
+                    shape = CircleShape
+                )
+                .background(
+                    color = containerColor,
+                    shape = CircleShape
+                )
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = value.toString(),
+                color = contentColor,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
