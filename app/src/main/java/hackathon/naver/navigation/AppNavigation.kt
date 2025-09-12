@@ -33,6 +33,8 @@ import hackathon.naver.features.focus_zone.FocusZoneViewModelFactory
 import hackathon.naver.features.search.SearchScreen
 import hackathon.naver.features.search.SearchViewModel
 import hackathon.naver.features.search.SearchViewModelFactory
+import hackathon.naver.util.SettingsDataStore
+import hackathon.naver.features.stats.StatsScreen
 
 // Định nghĩa các route cho ứng dụng
 object AppRoutes {
@@ -40,12 +42,13 @@ object AppRoutes {
 //    const val ALL_TASKS = "all_tasks"
     const val ADD_EDIT_TASK = "add_edit_task"
     const val SEARCH = "search"
+    const val STATS = "stats"
 }
 
-@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun AppNavigation(
-    navController: NavHostController = rememberNavController()
+    navController: NavHostController = rememberNavController(),
+    settingsDataStore: SettingsDataStore
 ) {
     // Khởi tạo các dependency cần thiết ở cấp cao nhất của navigation
     val context = LocalContext.current.applicationContext
@@ -93,7 +96,8 @@ fun AppNavigation(
                 mainNavController = navController,
                 allTasksViewModel = allTasksViewModel,
                 statsViewModel = statsViewModel,
-                focusZoneViewModel = focusZoneViewModel
+                focusZoneViewModel = focusZoneViewModel,
+                settingsDataStore = settingsDataStore
             )
         }
 
@@ -108,24 +112,7 @@ fun AppNavigation(
             )
         }
 
-        // 1. Màn hình danh sách công việc
-//        composable(route = AppRoutes.ALL_TASKS) {
-//            // Sử dụng AllTasksViewModelFactory để tạo ViewModel
-//            val factory = AllTasksViewModelFactory(repository)
-//            val allTasksViewModel: AllTasksViewModel = viewModel(factory = factory)
-//
-//            AllTasksScreen(
-//                viewModel = allTasksViewModel,
-//                onAddTaskClick = {
-//                    navController.navigate("${AppRoutes.ADD_EDIT_TASK}/-1")
-//                },
-//                onTaskClick = { task ->
-//                    navController.navigate("${AppRoutes.ADD_EDIT_TASK}/${task.id}")
-//                }
-//            )
-//        }
-
-        // 2. Màn hình thêm/sửa công việc
+        // Màn hình thêm/sửa công việc
         composable(
             route = "${AppRoutes.ADD_EDIT_TASK}/{taskId}",
             arguments = listOf(navArgument("taskId") {
@@ -156,6 +143,15 @@ fun AppNavigation(
                 viewModel = addEditTaskViewModel,
                 onNavigateUp = {
                     navController.navigateUp()
+                }
+            )
+        }
+
+        composable(route = AppRoutes.STATS) {
+            StatsScreen(
+                viewModel = statsViewModel,
+                onNavigateBack = {
+                    navController.popBackStack() // Hành động để quay lại màn hình trước đó
                 }
             )
         }

@@ -9,6 +9,8 @@ import java.util.Locale
 object DateFormatter {
     // Định nghĩa khuôn mẫu ngày tháng mong muốn
     private val format = SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault())
+    private val deadlineFormat = SimpleDateFormat("EEE, dd MMM yyyy, HH:mm", Locale.getDefault())
+
 
     fun formatDate(timestamp: Long): String {
         return format.format(Date(timestamp))
@@ -19,5 +21,9 @@ object DateFormatter {
         // Sau đó lấy ra timestamp dạng Long
         val timestamp = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         return formatDate(timestamp) // Gọi lại hàm cũ để định dạng
+    }
+
+    fun formatDeadlineForDisplay(timestamp: Long): String {
+        return deadlineFormat.format(Date(timestamp))
     }
 }

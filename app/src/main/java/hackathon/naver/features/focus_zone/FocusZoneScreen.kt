@@ -1,5 +1,6 @@
 package hackathon.naver.features.focus_zone
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -18,6 +19,9 @@ import hackathon.naver.features.shared.TaskListView
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.*
 
 @Composable
 fun FocusZoneScreen(
@@ -38,8 +42,36 @@ fun FocusZoneScreen(
         )
     }
 
+    val backgroundColor by animateColorAsState(
+        targetValue = if (uiState.isShowingInbox) {
+            // Màu nền "dịu mắt" khi đang ở chế độ xem Inbox.
+            // surfaceVariant là một lựa chọn tốt từ theme, nó hơi khác so với nền chính.
+            MaterialTheme.colorScheme.surfaceVariant
+        } else {
+            // Trở về màu nền mặc định của ứng dụng.
+            MaterialTheme.colorScheme.background
+        },
+        label = "FocusZoneBackgroundColor"
+    )
 
-    Column(modifier = Modifier.fillMaxSize()) {
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(backgroundColor)
+    ) {
+        // --- THÊM MỚI: Khu vực Inbox ---
+        InboxCard(
+            inboxTaskCount = uiState.inboxTasks.size,
+            isSelected = uiState.isShowingInbox,
+            onClick = {
+                // Khi nhấn vào, chuyển đổi chế độ xem
+                focusZoneViewModel.toggleInboxView(!uiState.isShowingInbox)
+            }
+        )
+
+//        Spacer(modifier = Modifier.height(8.dp))
+
         // --- Khu vực Bộ lọc (Filter Chips) ---
         FilterChipGroup(
             categories = uiState.categories,
@@ -54,24 +86,73 @@ fun FocusZoneScreen(
         )
 
         // --- Khu vực Danh sách Task ---
-        if (uiState.tasks.isNotEmpty()) {
+        // <<< LOGIC MỚI: Hiển thị danh sách phù hợp
+        val tasksToShow = if (uiState.isShowingInbox) uiState.inboxTasks else uiState.focusTasks
+
+        if (tasksToShow.isNotEmpty()) {
             TaskListView(
-                taskDisplayInfos = uiState.tasks, // Danh sách đã được lọc
-                viewModel = allTasksViewModel, // Dùng ViewModel chung cho các hành động
+                taskDisplayInfos = tasksToShow,
+                viewModel = allTasksViewModel,
                 onTaskClick = onTaskClick
             )
         } else {
             // Xử lý Trạng thái Rỗng
+            val emptyText = if (uiState.isShowingInbox) {
+                "Hộp thư đến trống! Mọi thứ đã được sắp xếp."
+            } else {
+                "Tuyệt vời! Không có việc khẩn cấp nào trong mục này."
+            }
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Tuyệt vời! Không có việc khẩn cấp nào trong mục này.",
+                    text = emptyText,
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InboxCard(
+    inboxTaskCount: Int,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 8.dp else 2.dp),
+        border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(16.dp)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text("Hộp thư đến", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Nơi xử lý các ý tưởng mới",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = "$inboxTaskCount",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }

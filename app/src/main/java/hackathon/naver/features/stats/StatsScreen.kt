@@ -1,17 +1,23 @@
 package hackathon.naver.features.stats
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.patrykandpatrick.vico.compose.axis.horizontal.rememberBottomAxis
@@ -22,16 +28,6 @@ import com.patrykandpatrick.vico.core.axis.AxisPosition
 import com.patrykandpatrick.vico.core.axis.formatter.AxisValueFormatter
 import com.patrykandpatrick.vico.core.entry.ChartEntryModelProducer
 import com.patrykandpatrick.vico.core.entry.entryOf
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 
 val categoryColors = listOf(
     Color(0xFF0D47A1), // PrimaryBlue
@@ -43,41 +39,65 @@ val categoryColors = listOf(
     Color(0xFF00897B), // Teal
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(
-    viewModel: StatsViewModel
+    viewModel: StatsViewModel,
+    onNavigateBack: () -> Unit
 ) {
     val uiState by viewModel.statsUiState.collectAsState()
 
-    // Nếu không có task nào đã hoàn thành, hiển thị thông báo
-    if (!uiState.hasCompletedTasks) {
-        Box(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Hãy hoàn thành một vài nhiệm vụ để xem thống kê nhé!",
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Thống kê Chi tiết") },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Quay lại"
+                        )
+                    }
+                }
             )
         }
-        return // Dừng hàm Composable ở đây
-    }
+    ) { innerPadding ->
+        // Nếu không có task nào đã hoàn thành, hiển thị thông báo
+        if (!uiState.hasCompletedTasks) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Hãy hoàn thành một vài nhiệm vụ để xem thống kê nhé!",
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center
+                )
+            }
+            return@Scaffold // Dừng hàm Composable ở đây
+        }
 
-    // Nếu có dữ liệu, hiển thị toàn bộ màn hình thống kê
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        ProcrastinationCard(coefficient = uiState.procrastinationCoefficient)
-        GoldenHourChart(hourCounts = uiState.goldenHourCounts)
-        CategoryChart(categoryCounts = uiState.categoryCounts)
+        // Nếu có dữ liệu, hiển thị toàn bộ màn hình thống kê
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            ProcrastinationCard(coefficient = uiState.procrastinationCoefficient)
+            GoldenHourChart(hourCounts = uiState.goldenHourCounts)
+            CategoryChart(categoryCounts = uiState.categoryCounts)
+        }
     }
-}
+} // <<< HÀM STATSSCREEN KẾT THÚC TẠI ĐÂY
+
+// --- CÁC COMPOSABLE PHỤ ĐƯỢC ĐỊNH NGHĨA BÊN NGOÀI STATSSCREEN ---
 
 @Composable
 private fun ProcrastinationCard(coefficient: Float) {

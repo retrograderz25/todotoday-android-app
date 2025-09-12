@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 
-class AllTasksViewModel(private val repository: TaskRepository) : ViewModel() {
+class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
 
     fun updateTask(task: Task) {
         viewModelScope.launch {
@@ -54,7 +54,7 @@ class AllTasksViewModel(private val repository: TaskRepository) : ViewModel() {
         val currentTime = System.currentTimeMillis()
 
         tasks.filter { task ->
-            task.isHighImpact && (task.deadline - currentTime) > fortyEightHoursInMillis && task.status != "DONE"
+            task.status == "TODO" && task.isHighImpact && (task.deadline - currentTime) > fortyEightHoursInMillis
         }.sortedBy { it.deadline }
     }.stateIn(
         scope = viewModelScope,

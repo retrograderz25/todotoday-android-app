@@ -17,21 +17,32 @@ import hackathon.naver.features.all_tasks.AllTasksViewModel
 import hackathon.naver.features.all_tasks.AllTasksViewModelFactory
 import hackathon.naver.navigation.AppNavigation
 import hackathon.naver.ui.theme.AppTheme
+import hackathon.naver.util.SettingsDataStore
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.isSystemInDarkTheme
 
 class MainActivity : ComponentActivity() {
+    private lateinit var settingsDataStore: SettingsDataStore
 
-    @RequiresApi(Build.VERSION_CODES.O)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        settingsDataStore = SettingsDataStore(applicationContext)
         setContent {
-            AppTheme {
+            val themeState by settingsDataStore.getTheme.collectAsState(initial = "System")
+            val useDarkTheme = when (themeState) {
+                "Light" -> false
+                "Dark" -> true
+                else -> isSystemInDarkTheme()
+            }
+            AppTheme(darkTheme = useDarkTheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    // Gọi màn hình chính và truyền ViewModel đã được khởi tạo vào
-                    AppNavigation()
+                    // <<< THAY ĐỔI: Truyền settingsDataStore xuống AppNavigation
+                    AppNavigation(settingsDataStore = settingsDataStore)
                 }
             }
         }

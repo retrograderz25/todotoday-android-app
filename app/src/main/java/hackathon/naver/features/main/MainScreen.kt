@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Schedule
@@ -44,6 +45,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import hackathon.naver.navigation.AppRoutes
 import hackathon.naver.ui.theme.AccentYellow
+import androidx.compose.material.icons.filled.Person
+import androidx.lifecycle.ViewModel
+import hackathon.naver.features.profile.ProfileScreen
+import hackathon.naver.features.profile.ProfileViewModel
+import hackathon.naver.util.SettingsDataStore
+import androidx.lifecycle.ViewModelProvider
+import androidx.compose.foundation.background // <<< THÊM các import này
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+
 
 // Định nghĩa các route cho các tab
 sealed class BottomBarScreen(
@@ -53,24 +67,38 @@ sealed class BottomBarScreen(
 ) {
     object FocusZone : BottomBarScreen("focus_zone", "Focus", Icons.Rounded.Star)
     object Schedule : BottomBarScreen("schedule", "Schedule", Icons.Rounded.Schedule)
+    object AddTask : BottomBarScreen("add_task_action", "", Icons.Filled.Add)
+
     object Calendar : BottomBarScreen("calendar", "Calendar", Icons.Filled.CalendarMonth)
-    object Dashboard : BottomBarScreen("dashboard", "Stats", Icons.Filled.Dashboard)
-    object AllTasks : BottomBarScreen("all_tasks", "All", Icons.Rounded.Checklist)
+//    object Dashboard : BottomBarScreen("dashboard", "Stats", Icons.Filled.Dashboard)
+//    object AllTasks : BottomBarScreen("all_tasks", "All", Icons.Rounded.Checklist)
+    object Profile : BottomBarScreen("profile", "Cá nhân", Icons.Filled.Person)
 }
 
-@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     mainNavController: NavHostController, // NavController từ AppNavigation để điều hướng ra ngoài
     allTasksViewModel: AllTasksViewModel, // Đổi tên cho rõ ràng
     statsViewModel: StatsViewModel, // Thêm StatsViewModel
-    focusZoneViewModel: FocusZoneViewModel
+    focusZoneViewModel: FocusZoneViewModel,
+    settingsDataStore: SettingsDataStore
 ) {
     val bottomNavController = rememberNavController() // NavController riêng cho các tab
     val snackbarHostState = remember { SnackbarHostState() }
     val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val profileViewModel: ProfileViewModel = viewModel(
+        factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                // Chúng ta cần TaskRepository, cách tốt nhất là lấy nó từ AllTasksViewModel
+                // vì nó đã được khởi tạo và truyền vào MainScreen.
+                val repository = allTasksViewModel.repository
+                return ProfileViewModel(repository) as T
+            }
+        }
+    )
 
     val warningColor = MaterialTheme.colorScheme.tertiary
     val errorColor = MaterialTheme.colorScheme.error
@@ -122,15 +150,20 @@ fun MainScreen(
                 }
 
                 // FAB Thêm mới (FAB chính)
-                FloatingActionButton(
-                    onClick = { mainNavController.navigate("${AppRoutes.ADD_EDIT_TASK}/-1") },
-                    containerColor = AccentYellow
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Task", tint = Color.Black)
-                }
+//                FloatingActionButton(
+//                    onClick = { mainNavController.navigate("${AppRoutes.ADD_EDIT_TASK}/-1") },
+//                    containerColor = AccentYellow
+//                ) {
+//                    Icon(Icons.Default.Add, contentDescription = "Add Task", tint = Color.Black)
+//                }
             }
         },
-        bottomBar = { BottomNavigationBar(navController = bottomNavController) }
+        bottomBar = {
+            BottomNavigationBar(
+                bottomNavController = bottomNavController,
+                mainNavController = mainNavController // Truyền mainNavController vào
+            )
+        }
     ) { innerPadding ->
         NavHost(
             navController = bottomNavController,
@@ -167,17 +200,28 @@ fun MainScreen(
             composable(BottomBarScreen.Calendar.route) {
                 CalendarScreen(viewModel = allTasksViewModel, onTaskClick = onTaskClick)
             }
-            composable(BottomBarScreen.Dashboard.route) {
-                StatsScreen(viewModel = statsViewModel)
-            }
-            composable(BottomBarScreen.AllTasks.route) {
-                val allTasks by allTasksViewModel.allTasks.collectAsState()
-                val displayInfos =
-                    allTasks.map { it.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon) }
-                TaskListView(
-                    taskDisplayInfos = displayInfos,
-                    viewModel = allTasksViewModel,
-                    onTaskClick = onTaskClick
+//            composable(BottomBarScreen.Dashboard.route) {
+//                StatsScreen(viewModel = statsViewModel)
+//            }
+//            composable(BottomBarScreen.AllTasks.route) {
+//                val allTasks by allTasksViewModel.allTasks.collectAsState()
+//                val displayInfos =
+//                    allTasks.map { it.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon) }
+//                TaskListView(
+//                    taskDisplayInfos = displayInfos,
+//                    viewModel = allTasksViewModel,
+//                    onTaskClick = onTaskClick
+//                )
+//            }
+
+            composable(BottomBarScreen.Profile.route) {
+                ProfileScreen(
+                    viewModel = profileViewModel,
+                    settingsDataStore = settingsDataStore,
+                    onNavigateToStats = {
+                        // Điều hướng đến tab Stats
+                        mainNavController.navigate(AppRoutes.STATS)
+                    }
                 )
             }
         }
@@ -185,30 +229,64 @@ fun MainScreen(
 }
 
 @Composable
-fun BottomNavigationBar(navController: NavHostController) {
+fun BottomNavigationBar(
+    bottomNavController: NavHostController,
+    mainNavController: NavHostController // <<< THÊM tham số này để xử lý hành động
+) {
     val screens = listOf(
         BottomBarScreen.FocusZone,
         BottomBarScreen.Schedule,
+        BottomBarScreen.AddTask, // <<< THÊM mục mới vào danh sách
         BottomBarScreen.Calendar,
-        BottomBarScreen.Dashboard,
-        BottomBarScreen.AllTasks,
+        BottomBarScreen.Profile,
     )
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
     NavigationBar {
         screens.forEach { screen ->
-            NavigationBarItem(
-                icon = { Icon(screen.icon, contentDescription = screen.title) },
-                label = { Text(screen.title) },
-                selected = currentDestination?.route == screen.route,
-                onClick = {
-                    navController.navigate(screen.route) {
-                        popUpTo(navController.graph.startDestinationId)
-                        launchSingleTop = true
-                    }
-                }
-            )
+            // Kiểm tra xem mục hiện tại có phải là nút AddTask đặc biệt không
+            if (screen is BottomBarScreen.AddTask) {
+                // --- MỤC Ở GIỮA (NÚT HÀNH ĐỘNG) ---
+                NavigationBarItem(
+                    selected = false, // Nút này không bao giờ ở trạng thái "selected"
+                    onClick = {
+                        // Sử dụng mainNavController để mở màn hình thêm mới
+                        mainNavController.navigate("${AppRoutes.ADD_EDIT_TASK}/-1")
+                    },
+                    icon = {
+                        // Giao diện tùy chỉnh cho icon
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(AccentYellow), // Màu nền nổi bật
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = screen.icon,
+                                contentDescription = "Add Task",
+                                tint = Color.Black // Màu icon tương phản
+                            )
+                        }
+                    },
+                    // Quan trọng: Không có nhãn chữ
+                    label = null
+                )
+            } else {
+                // --- CÁC MỤC ĐIỀU HƯỚNG TIÊU CHUẨN ---
+                NavigationBarItem(
+                    selected = currentDestination?.route == screen.route,
+                    onClick = {
+                        bottomNavController.navigate(screen.route) {
+                            popUpTo(bottomNavController.graph.startDestinationId)
+                            launchSingleTop = true
+                        }
+                    },
+                    icon = { Icon(screen.icon, contentDescription = screen.title) },
+                    label = { Text(screen.title) }
+                )
+            }
         }
     }
 }

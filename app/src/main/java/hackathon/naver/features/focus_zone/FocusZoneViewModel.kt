@@ -17,7 +17,9 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.graphics.Color
 
 data class FocusZoneUiState(
-    val tasks: List<TaskDisplayInfo> = emptyList(),
+    val inboxTasks: List<TaskDisplayInfo> = emptyList(),
+    val focusTasks: List<TaskDisplayInfo> = emptyList(),
+    val isShowingInbox: Boolean = false,
     val categories: List<String> = emptyList(),
     val selectedCategory: String = "Tất cả",
     val showAddCategoryDialog: Boolean = false,
@@ -36,27 +38,47 @@ class FocusZoneViewModel(private val repository: TaskRepository) : ViewModel() {
     // --- State cho trạng thái của Dialog ---
     private val _dialogState = MutableStateFlow(DialogState())
 
+    private val _isShowingInbox = MutableStateFlow(false)
+
     // --- Luồng dữ liệu cuối cùng cho UI ---
     val uiState: StateFlow<FocusZoneUiState> =
         combine(
             repository.allTasks, // Lấy tasks gốc
             _selectedCategory,
             _allCategories,
-            _dialogState
-        ) { allTasks, selectedCategory, categories, dialogState ->
+            _dialogState,
+            _isShowingInbox
+        ) { allTasks, selectedCategory, categories, dialogState, isShowingInbox ->
 
             // Lọc ra các task cho Focus Zone
-            val focusZoneTasks = filterFocusZoneTasks(allTasks)
+//            val focusZoneTasks = filterFocusZoneTasks(allTasks)
+//
+//            // Lọc tiếp theo category đã chọn
+//            val filteredTasks = filterTasksByCategory(focusZoneTasks, selectedCategory)
+//
+//            // Chuyển đổi sang DisplayInfo
+//            val displayInfos = convertToDisplayInfo(filteredTasks)
+
+            // <<< LOGIC MỚI: Tách task thành 2 nhóm INBOX và TODO
+            val inboxTasks = allTasks.filter { it.status == "INBOX" }
+            val todoTasks = allTasks.filter { it.status == "TODO" }
+
+            // Lọc ra các task cho Focus Zone từ danh sách TODO
+            val focusZoneTodoTasks = filterFocusZoneTasks(todoTasks)
 
             // Lọc tiếp theo category đã chọn
-            val filteredTasks = filterTasksByCategory(focusZoneTasks, selectedCategory)
+            val filteredInbox = filterTasksByCategory(inboxTasks, selectedCategory)
+            val filteredFocus = filterTasksByCategory(focusZoneTodoTasks, selectedCategory)
 
             // Chuyển đổi sang DisplayInfo
-            val displayInfos = convertToDisplayInfo(filteredTasks)
+            val inboxDisplayInfos = convertToDisplayInfo(filteredInbox)
+            val focusDisplayInfos = convertToDisplayInfo(filteredFocus)
 
             // Tạo state cuối cùng
             FocusZoneUiState(
-                tasks = displayInfos,
+                inboxTasks = inboxDisplayInfos,
+                focusTasks = focusDisplayInfos,
+                isShowingInbox = isShowingInbox,
                 categories = listOf("Tất cả") + categories.sorted(),
                 selectedCategory = selectedCategory,
                 showAddCategoryDialog = dialogState.showDialog,
@@ -70,7 +92,7 @@ class FocusZoneViewModel(private val repository: TaskRepository) : ViewModel() {
         val fortyEightHoursInMillis = 48 * 60 * 60 * 1000L
         val currentTime = System.currentTimeMillis()
         return tasks.filter { task ->
-            task.isHighImpact && (task.deadline - currentTime) <= fortyEightHoursInMillis && task.status != "DONE"
+            task.isHighImpact && (task.deadline - currentTime) <= fortyEightHoursInMillis
         }.sortedBy { it.deadline }
     }
 
@@ -113,6 +135,10 @@ class FocusZoneViewModel(private val repository: TaskRepository) : ViewModel() {
             repository.insertCategory(Category(name = newName))
             showAddCategoryDialog(false)
         }
+    }
+
+    fun toggleInboxView(showInbox: Boolean) {
+        _isShowingInbox.value = showInbox
     }
 }
 
