@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.collectAsState
 import io.github.boguszpawlowski.composecalendar.day.DefaultDay
 import io.github.boguszpawlowski.composecalendar.SelectableCalendar
 import io.github.boguszpawlowski.composecalendar.rememberSelectableCalendarState
@@ -37,15 +38,16 @@ import java.util.Calendar
 @Composable
 fun CalendarScreen(
     viewModel: AllTasksViewModel,
-    onTaskClick: (Task) -> Unit // Sẽ được dùng cho hành động Edit
+    onTaskClick: (Task) -> Unit
 ) {
-    val allTasks by viewModel.allTasks.collectAsState()
+    val allTasks by viewModel.allTasks.collectAsState<List<Task>>()
     val calendarState = rememberSelectableCalendarState(
-        initialSelection = listOf(LocalDate.now()), // Tự động chọn ngày hôm nay
+        initialSelection = listOf(LocalDate.now()),
         initialSelectionMode = SelectionMode.Single,
     )
 
-    var expandedTaskId by remember { mutableStateOf<Int?>(null) }
+    // Sử dụng expandedTaskId từ ViewModel để trạng thái được giữ lại khi chuyển tab
+    val expandedTaskId by viewModel.expandedTaskId.collectAsState()
 
     val daysWithEvents by remember(allTasks) {
         derivedStateOf {
@@ -61,19 +63,23 @@ fun CalendarScreen(
         derivedStateOf {
             val selectedDate = calendarState.selectionState.selection.firstOrNull()
             if (selectedDate != null) {
-                allTasks.filter { task ->
+                allTasks.filter { task -> // <<< BIẾN 'task' ĐƯỢC ĐỊNH NGHĨA Ở ĐÂY
                     val taskDeadlineDate = Instant.ofEpochMilli(task.deadline)
                         .atZone(ZoneId.systemDefault())
                         .toLocalDate()
-                    taskDeadlineDate == selectedDate
-                }
+                    // <<< SỬA LỖI Ở ĐÂY: Dùng 'task' thay cho 'it'
+                    taskDeadlineDate == selectedDate && task.status != "DONE"
+                }.sortedWith(
+                    // <<< SỬA LỖI Ở ĐÂY: Dùng 'task' thay cho 'it'
+                    compareByDescending<Task> { task -> task.isHighImpact }
+                        .thenBy { task -> task.deadline }
+                )
             } else {
                 emptyList()
             }
         }
     }
 
-    // <<< THÊM MỚI: Tạo danh sách các task quá hạn
     val overdueTasks by remember(allTasks) {
         derivedStateOf {
             val startOfToday = Calendar.getInstance().apply {
@@ -82,9 +88,8 @@ fun CalendarScreen(
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
             }.timeInMillis
-
             allTasks.filter { it.deadline < startOfToday && it.status != "DONE" }
-                .sortedBy { it.deadline } // Sắp xếp task quá hạn lâu nhất lên đầu
+                .sortedBy { it.deadline }
         }
     }
 
@@ -108,11 +113,9 @@ fun CalendarScreen(
             }
         )
 
-        // Sử dụng LazyColumn cho toàn bộ phần còn lại để có thể cuộn chung
         LazyColumn(
             contentPadding = PaddingValues(bottom = 16.dp)
         ) {
-            // --- Khu vực Task cho ngày được chọn ---
             val selectedDate = calendarState.selectionState.selection.firstOrNull()
             if (selectedDate != null) {
                 item {
@@ -131,15 +134,15 @@ fun CalendarScreen(
                     SwipeableTask(
                         displayInfo = displayInfo,
                         isExpanded = task.id == expandedTaskId,
+                        // <<< THAY ĐỔI QUAN TRỌNG Ở ĐÂY
                         onSwipeToComplete = { viewModel.markTaskAsDone(it) },
                         onSwipeToDelete = { viewModel.deleteTask(it) },
-                        onExpand = { expandedTaskId = if (task.id == expandedTaskId) null else task.id },
+                        onExpand = { viewModel.onTaskCardExpanded(task.id) },
                         onEdit = { onTaskClick(task) }
                     )
                 }
             }
 
-            // --- Khu vực Task đã quá hạn ---
             if (overdueTasks.isNotEmpty()) {
                 item {
                     Divider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
@@ -151,26 +154,25 @@ fun CalendarScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
-
                 items(overdueTasks, key = { "overdue_${it.id}" }) { task ->
                     val displayInfo = task.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon)
                     SwipeableTask(
                         displayInfo = displayInfo,
                         isExpanded = task.id == expandedTaskId,
+                        // <<< VÀ CẢ Ở ĐÂY
                         onSwipeToComplete = { viewModel.markTaskAsDone(it) },
                         onSwipeToDelete = { viewModel.deleteTask(it) },
-                        onExpand = { expandedTaskId = if (task.id == expandedTaskId) null else task.id },
+                        onExpand = { viewModel.onTaskCardExpanded(task.id) },
                         onEdit = { onTaskClick(task) }
                     )
                 }
             }
 
-            // --- Trạng thái rỗng cuối cùng ---
             if (tasksForSelectedDate.isEmpty() && overdueTasks.isEmpty() && selectedDate != null) {
                 item {
                     Box(modifier = Modifier.fillParentMaxHeight(0.5f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "Ngày này không có công việc nào.",
+                            text = "Ngày này không có công việc nào đang chờ.",
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(16.dp)
                         )
@@ -180,6 +182,7 @@ fun CalendarScreen(
         }
     }
 }
+
 
 @Composable
 private fun DayContentWithIndicator(

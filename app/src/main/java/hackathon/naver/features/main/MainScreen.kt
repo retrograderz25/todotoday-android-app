@@ -42,6 +42,7 @@ import hackathon.naver.features.profile.ProfileScreen
 import hackathon.naver.features.profile.ProfileViewModel
 import hackathon.naver.features.shared.SharedAppBarViewModel
 import hackathon.naver.features.shared.TaskListView
+import hackathon.naver.features.shared.TimelineTaskListView
 import hackathon.naver.features.shared.toDisplayInfo
 import hackathon.naver.features.stats.StatsViewModel
 import hackathon.naver.navigation.AppRoutes
@@ -197,15 +198,30 @@ fun MainScreen(
 
             // <<< COMPOSABLE CỦA SCHEDULE ĐÃ ĐƯỢC CẬP NHẬT
             composable(BottomBarScreen.Schedule.route) {
-                val tasksToDisplay by allTasksViewModel.displayedTasksOnScheduleTab.collectAsState()
-                val displayInfos = tasksToDisplay.map {
-                    it.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon)
+                val viewMode by allTasksViewModel.currentViewMode.collectAsState()
+
+                // <<< LOGIC MỚI: Chọn Composable để hiển thị
+                when (viewMode) {
+                    ScheduleViewMode.SCHEDULE -> {
+                        val timelineItems by allTasksViewModel.timelineScheduledTasks.collectAsState()
+                        TimelineTaskListView(
+                            timelineItems = timelineItems,
+                            viewModel = allTasksViewModel,
+                            onTaskClick = onTaskClick
+                        )
+                    }
+                    ScheduleViewMode.ALL_TASKS -> {
+                        val tasksToDisplay by allTasksViewModel.displayedTasksOnScheduleTab.collectAsState()
+                        val displayInfos = tasksToDisplay.map {
+                            it.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon)
+                        }
+                        TaskListView(
+                            taskDisplayInfos = displayInfos,
+                            viewModel = allTasksViewModel,
+                            onTaskClick = onTaskClick
+                        )
+                    }
                 }
-                TaskListView(
-                    taskDisplayInfos = displayInfos,
-                    viewModel = allTasksViewModel,
-                    onTaskClick = onTaskClick
-                )
             }
 
             composable(BottomBarScreen.Calendar.route) {
