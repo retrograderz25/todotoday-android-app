@@ -30,6 +30,12 @@ import hackathon.naver.features.all_tasks.TimelineItem
 import hackathon.naver.ui.components.SwipeableTask
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowRight
+import androidx.compose.material3.Icon
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 //region 1. DANH SÁCH CÔNG VIỆC DẠNG PHẲNG (FLAT LIST VIEW)
@@ -61,8 +67,9 @@ fun TaskListView(
             key = { displayInfo -> displayInfo.task.id }
         ) { displayInfo ->
             SwipeableTask(
+                modifier = Modifier.animateItem(),
                 displayInfo = displayInfo,
-                onSwipeToComplete = { viewModel.markTaskAsDone(it) },
+                onToggleCompleted = { viewModel.toggleTaskCompleted(it) },
                 onSwipeToDelete = { viewModel.deleteTaskWithUndo(it) },
                 // Trạng thái mở rộng được quyết định bằng cách so sánh ID của task hiện tại
                 // với ID đang được lưu trong ViewModel.
@@ -154,17 +161,49 @@ fun TimelineTaskListView(
                 // Trường hợp item là một công việc (TaskItem).
                 is TimelineItem.TaskItem -> {
                     item(key = "task_${item.task.id}") {
-                        // Chuyển đổi Task thành TaskDisplayInfo ngay tại đây.
-                        val displayInfo = item.task.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon)
-                        Spacer(Modifier.height(4.dp))
-                        SwipeableTask(
-                            displayInfo = displayInfo,
-                            isExpanded = item.task.id == expandedTaskId,
-                            onSwipeToComplete = { viewModel.markTaskAsDone(it) },
-                            onSwipeToDelete = { viewModel.deleteTask(it) }, // Lưu ý: có thể muốn dùng deleteTaskWithUndo ở đây
-                            onExpand = { viewModel.onTaskCardExpanded(item.task.id) },
-                            onEdit = { onTaskClick(item.task) }
-                        )
+                        // Bọc trong Box để có thể áp dụng animateItemPlacement
+                        Box(modifier = Modifier.animateItem()) {
+                            val displayInfo = item.task.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon)
+                            SwipeableTask(
+                                modifier = Modifier.animateItem(),
+                                displayInfo = displayInfo,
+                                isExpanded = item.task.id == expandedTaskId,
+                                onToggleCompleted = { viewModel.toggleTaskCompleted(it) },
+                                onSwipeToDelete = { viewModel.deleteTaskWithUndo(it) },
+                                onExpand = { viewModel.onTaskCardExpanded(item.task.id) },
+                                onEdit = { onTaskClick(item.task) }
+                            )
+                        }
+                    }
+                }
+
+                /**
+                 * CHỨC NĂNG MỚI: Hiển thị tiêu đề cho nhóm đã hoàn thành.
+                 */
+                is TimelineItem.ExpandableCompletedHeader -> {
+                    item(key = "completed_header_${item.groupKey}") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.toggleCompletedGroup(item.groupKey) }
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .animateItem(), // Animation cho header
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val icon = if (item.isExpanded) Icons.Default.ArrowDropDown else Icons.Default.ArrowRight
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = if (item.isExpanded) "Thu gọn" else "Mở rộng",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Đã hoàn thành (${item.count})",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

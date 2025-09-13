@@ -178,7 +178,7 @@ fun CalendarScreen(
                         SwipeableTask(
                             displayInfo = displayInfo,
                             isExpanded = task.id == expandedTaskId,
-                            onSwipeToComplete = { viewModel.markTaskAsDone(it) },
+                            onToggleCompleted = { viewModel.toggleTaskCompleted(it) },
                             onSwipeToDelete = { viewModel.deleteTaskWithUndo(it) }, // Sử dụng Undo để nhất quán
                             onExpand = { viewModel.onTaskCardExpanded(task.id) },
                             onEdit = { onTaskClick(task) }
@@ -204,7 +204,7 @@ fun CalendarScreen(
                     SwipeableTask(
                         displayInfo = displayInfo,
                         isExpanded = task.id == expandedTaskId,
-                        onSwipeToComplete = { viewModel.markTaskAsDone(it) },
+                        onToggleCompleted = { viewModel.toggleTaskCompleted(it) },
                         onSwipeToDelete = { viewModel.deleteTaskWithUndo(it) }, // Sử dụng Undo để nhất quán
                         onExpand = { viewModel.onTaskCardExpanded(task.id) },
                         onEdit = { onTaskClick(task) }

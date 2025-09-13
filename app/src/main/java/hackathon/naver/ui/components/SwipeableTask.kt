@@ -18,11 +18,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hackathon.naver.data.local.entity.Task
@@ -46,10 +48,11 @@ import hackathon.naver.ui.theme.SuccessGreen
 fun SwipeableTask(
     displayInfo: TaskDisplayInfo,
     isExpanded: Boolean,
-    onSwipeToComplete: (Task) -> Unit,
+    onToggleCompleted: (Task) -> Unit,
     onSwipeToDelete: (Task) -> Unit,
     onExpand: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val task = displayInfo.task
     // Trạng thái để quản lý việc ẩn/hiện của item sau khi vuốt.
@@ -62,48 +65,54 @@ fun SwipeableTask(
                 // Vuốt từ phải sang trái -> Xóa
                 SwipeToDismissBoxValue.EndToStart -> {
                     onSwipeToDelete(task)
-                    show = false // Bắt đầu animation biến mất
                     true // Xác nhận thay đổi trạng thái
                 }
                 // Vuốt từ trái sang phải -> Hoàn thành
-                SwipeToDismissBoxValue.StartToEnd -> {
-                    onSwipeToComplete(task)
-                    show = false // Bắt đầu animation biến mất
-                    true // Xác nhận thay đổi trạng thái
-                }
+                SwipeToDismissBoxValue.StartToEnd -> false
                 // Trạng thái chờ, không làm gì cả
                 SwipeToDismissBoxValue.Settled -> false
             }
         },
-        // Yêu cầu người dùng phải vuốt 1/3 chiều rộng của item để kích hoạt hành động.
-        positionalThreshold = { it * .33f }
+        // Yêu cầu người dùng phải vuốt 1/4 chiều rộng của item để kích hoạt hành động.
+        positionalThreshold = { it * .25f }
     )
 
-    // Animation cho việc xóa item khỏi danh sách một cách mượt mà.
-    AnimatedVisibility(
-        visible = show,
-        exit = shrinkVertically(
-            animationSpec = tween(durationMillis = 500),
-            shrinkTowards = Alignment.Top
-        ) + fadeOut()
-    ) {
-        SwipeToDismissBox(
-            state = dismissState,
-            // Nội dung nền hiển thị phía sau khi người dùng vuốt.
-            backgroundContent = {
-                SwipeBackground(dismissDirection = dismissState.targetValue)
-            },
-            // Nội dung chính của item.
-            content = {
-                TaskCard(
-                    displayInfo = displayInfo,
-                    isExpanded = isExpanded,
-                    onExpand = onExpand,
-                    onEdit = onEdit
-                )
+    SwipeToDismissBox(
+        modifier = Modifier,
+        state = dismissState,
+        backgroundContent = {
+            // Chỉ hiển thị nền khi vuốt để xóa
+            val color = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                Color.Transparent
             }
-        )
-    }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(color)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Swipe to Delete",
+                        tint = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        },
+        content = {
+            TaskCard(
+                displayInfo = displayInfo,
+                isExpanded = isExpanded,
+                onExpand = onExpand,
+                onEdit = onEdit,
+                onToggleCompleted = { onToggleCompleted(task) } // <-- THAY ĐỔI
+            )
+        }
+    )
 }
 
 
@@ -125,10 +134,12 @@ fun TaskCard(
     isExpanded: Boolean,
     onExpand: () -> Unit,
     onEdit: () -> Unit,
+    onToggleCompleted: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val task = displayInfo.task
     val haptic = LocalHapticFeedback.current
+    val isCompleted = task.status == "DONE"
 
     Card(
         modifier = modifier
@@ -150,40 +161,65 @@ fun TaskCard(
             defaultElevation = if (isExpanded) 8.dp else 2.dp
         ),
         // Thêm viền nếu có màu viền được chỉ định.
-        border = if (displayInfo.borderColor != Color.Transparent) BorderStroke(2.dp, displayInfo.borderColor) else null
+        border = if (displayInfo.borderColor != Color.Transparent && !isCompleted) BorderStroke(2.dp, displayInfo.borderColor) else null
     ) {
         Column(
             modifier = Modifier
                 .padding(16.dp)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .alpha(if (isCompleted) 0.6f else 1.0f),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // -- Phần nội dung luôn hiển thị --
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = if (task.isHighImpact) "🔥" else "⭐",
-                    fontSize = 20.sp,
-                    modifier = Modifier.padding(end = 8.dp)
+            // Hàng chính chứa Checkbox và nội dung
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                // <-- THAY ĐỔI: Thêm Checkbox
+                Checkbox(
+                    checked = isCompleted,
+                    onCheckedChange = { onToggleCompleted() }
                 )
-                Text(
-                    text = task.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "${task.category} • Deadline: ${displayInfo.formattedDeadline}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+                Spacer(modifier = Modifier.width(8.dp))
 
-            // -- Phần nội dung chỉ hiển thị khi mở rộng --
+                // Cột chứa nội dung task (tiêu đề, icon, deadline)
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (task.isHighImpact) {
+                            Text(
+                                text = "🔥",
+                                fontSize = 20.sp,
+                                modifier = Modifier.padding(end = 8.dp)
+                            )
+                        } else {
+                            Text(
+                                text = "⭐",
+                                fontSize = 20.sp,
+                                modifier = Modifier.padding(end = 8.dp)
+                            )
+                        }
+                        Text(
+                            text = task.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            // <-- THAY ĐỔI: Áp dụng gạch ngang
+                            textDecoration = if (isCompleted) TextDecoration.LineThrough else null
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "${task.category} • Deadline: ${displayInfo.formattedDeadline}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Phần nội dung mở rộng (giữ nguyên)
             if (isExpanded) {
                 Divider(modifier = Modifier.padding(vertical = 12.dp))
 
                 task.description?.let {
-                    // Chỉ hiển thị mục mô tả nếu nội dung không rỗng.
                     if (it.isNotBlank()) {
                         Text(
                             text = "Mô tả: $it",

@@ -23,6 +23,14 @@ sealed interface TimelineItem {
     data class Header(val title: String) : TimelineItem
     /** Item chứa thông tin của một công việc. */
     data class TaskItem(val task: Task) : TimelineItem
+    /**
+     * CHỨC NĂNG MỚI: Một tiêu đề có thể mở rộng/thu gọn.
+     * Dùng để hiển thị nhóm "Đã hoàn thành".
+     * @param groupKey Một khóa duy nhất để xác định nhóm (ví dụ: "Hôm nay", "Tuần này").
+     * @param count Số lượng công việc trong nhóm này.
+     * @param isExpanded Trạng thái hiện tại (mở hay đóng).
+     */
+    data class ExpandableCompletedHeader(val groupKey: String, val count: Int, val isExpanded: Boolean) : TimelineItem
 }
 
 /** Đại diện cho các chế độ xem trên tab Lịch trình. */
@@ -72,6 +80,12 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
     /** Biến tạm để lưu trữ công việc vừa bị xóa, phục vụ cho chức năng hoàn tác. */
     private var recentlyDeletedTask: Task? = null
 
+    /**
+     * CHỨC NĂNG MỚI: State để theo dõi các nhóm "Đã hoàn thành" đang được mở rộng.
+     * Lưu một tập hợp (Set) các `groupKey` của các header đang mở.
+     */
+    private val _expandedCompletedGroups = MutableStateFlow<Set<String>>(emptySet())
+
     //endregion
 
 
@@ -105,16 +119,15 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
             .sortedBy { it.deadline }
     }
 
-    /** Luồng dữ liệu chỉ chứa các task có trạng thái TODO, dùng làm đầu vào cho việc tạo timeline. */
-    private val allTodoTasksForTimeline: Flow<List<Task>> = allTasksFlow.map { tasks ->
-        tasks.filter { it.status == "TODO" }
-    }
+    // Luồng dữ liệu cho chế độ xem "Lịch trình" (dòng thời gian)
+    // Sửa đổi để luồng này chứa tất cả các task, không chỉ TODO
+    private val allTasksForTimeline: Flow<List<Task>> = allTasksFlow
 
-    /** [PUBLIC] Luồng dữ liệu đã được nhóm thành dòng thời gian (Timeline).
-     * Được sử dụng khi `currentViewMode` là `SCHEDULE`. */
-    val timelineScheduledTasks: StateFlow<List<TimelineItem>> = allTodoTasksForTimeline
-        .map { tasks -> groupTasksIntoTimeline(tasks) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+    /** [PUBLIC] Luồng dữ liệu đã được nhóm thành dòng thời gian (Timeline). */
+    val timelineScheduledTasks: StateFlow<List<TimelineItem>> =
+        combine(allTasksForTimeline, _expandedCompletedGroups) { tasks, expandedGroups ->
+            groupTasksIntoTimeline(tasks, expandedGroups)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     /** [PUBLIC] Luồng dữ liệu cho danh sách phẳng trên tab Schedule.
      * Chỉ phát ra dữ liệu khi `currentViewMode` là `ALL_TASKS`. */
@@ -185,6 +198,35 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
     }
 
     /**
+     * CHỨC NĂNG MỚI: Chuyển đổi trạng thái hoàn thành của một công việc (TODO <-> DONE).
+     * Thay thế cho hàm markTaskAsDone cũ.
+     *
+     * @param task Công việc cần thay đổi trạng thái.
+     */
+    fun toggleTaskCompleted(task: Task) {
+        viewModelScope.launch {
+            val newStatus = if (task.status == "DONE") "TODO" else "DONE"
+            var completedAt: Long? = if (newStatus == "DONE") System.currentTimeMillis() else null
+            var actualTime: Int? = task.actualTime
+
+            // Chỉ tính toán actualTime khi công việc được đánh dấu là HOÀN THÀNH lần đầu tiên.
+            if (newStatus == "DONE") {
+                val completionTime = completedAt ?: System.currentTimeMillis()
+                val timeTakenInMillis = completionTime - task.createdAt
+                val timeTakenInMinutes = TimeUnit.MILLISECONDS.toMinutes(timeTakenInMillis).toInt()
+                // Đảm bảo thời gian thực tế ít nhất là 1 phút.
+                actualTime = if (timeTakenInMinutes > 0) timeTakenInMinutes else 1
+            }
+
+            repository.update(task.copy(
+                status = newStatus,
+                actualTime = actualTime,
+                completedAt = completedAt
+            ))
+        }
+    }
+
+    /**
      * Đánh dấu một công việc là đã hoàn thành (DONE).
      * @param task Công việc cần đánh dấu.
      */
@@ -214,18 +256,36 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
         }
     }
 
+    /**
+     * CHỨC NĂNG MỚI: Mở rộng hoặc thu gọn một nhóm công việc đã hoàn thành.
+     * @param groupKey Khóa của nhóm cần thay đổi trạng thái.
+     */
+    fun toggleCompletedGroup(groupKey: String) {
+        _expandedCompletedGroups.update { currentSet ->
+            if (currentSet.contains(groupKey)) {
+                currentSet - groupKey
+            } else {
+                currentSet + groupKey
+            }
+        }
+    }
+
     //endregion
 
 
     //region 4. HÀM HỖ TRỢ (PRIVATE HELPERS)
 
     /**
-     * Nhóm một danh sách các công việc thành các mục trong dòng thời gian.
-     * @param tasks Danh sách các công việc cần nhóm.
+     * HÀM ĐÃ CẬP NHẬT: Nhóm một danh sách các công việc thành các mục trong dòng thời gian.
+     * @param allTasks Danh sách TẤT CẢ các công việc.
+     * @param expandedGroups Tập hợp các khóa của nhóm "Đã hoàn thành" đang được mở.
      * @return Một danh sách các `TimelineItem` đã được sắp xếp và phân nhóm.
      */
-    private fun groupTasksIntoTimeline(tasks: List<Task>): List<TimelineItem> {
-        if (tasks.isEmpty()) return emptyList()
+    private fun groupTasksIntoTimeline(
+        allTasks: List<Task>,
+        expandedGroups: Set<String>
+    ): List<TimelineItem> {
+        if (allTasks.isEmpty()) return emptyList()
 
         val now = LocalDate.now()
         val tomorrow = now.plusDays(1)
@@ -233,11 +293,11 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
         val endOfNextWeek = endOfWeek.plusWeeks(1)
         val endOfMonth = now.withDayOfMonth(now.lengthOfMonth())
 
-        // Bước 1: Phân loại các task vào các nhóm dựa trên deadline.
-        val groupedByDate = tasks.groupBy { task ->
+        // Hàm helper để phân loại ngày
+        fun getTaskGroupKey(task: Task): String {
             val taskDate = Instant.ofEpochMilli(task.deadline).atZone(ZoneId.systemDefault()).toLocalDate()
-            when {
-                taskDate.isBefore(now) -> "Chưa hoàn thành"
+            return when {
+                taskDate.isBefore(now) && task.status != "DONE" -> "Chưa hoàn thành"
                 taskDate.isEqual(now) -> "Hôm nay"
                 taskDate.isEqual(tomorrow) -> "Ngày mai"
                 taskDate.isAfter(tomorrow) && !taskDate.isAfter(endOfWeek) -> "Tuần này"
@@ -247,23 +307,45 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
             }
         }
 
+        // Bước 1: Phân loại cả task CHƯA HOÀN THÀNH và ĐÃ HOÀN THÀNH
+        val groupedTasks = allTasks.groupBy(::getTaskGroupKey)
+
         val timelineItems = mutableListOf<TimelineItem>()
-        // Bước 2: Định nghĩa thứ tự hiển thị của các nhóm.
         val groupOrder = listOf("Chưa hoàn thành", "Hôm nay", "Ngày mai", "Tuần này", "Tuần tới", "Tháng ${now.monthValue}", "Sau này")
 
-        // Bước 3: Duyệt qua thứ tự đã định và xây dựng danh sách timeline cuối cùng.
-        groupOrder.forEach { groupName ->
-            groupedByDate[groupName]?.let { tasksInGroup ->
-                timelineItems.add(TimelineItem.Header(groupName))
+        // Bước 2: Duyệt qua thứ tự đã định và xây dựng danh sách timeline
+        groupOrder.forEach { groupKey ->
+            val tasksInGroup = groupedTasks[groupKey].orEmpty()
 
-                // Sắp xếp các task trong cùng một nhóm: ưu tiên high impact, sau đó đến deadline.
-                val sortedTasks = tasksInGroup.sortedWith(
-                    compareByDescending<Task> { it.isHighImpact }
-                        .thenBy { it.deadline }
+            val nonCompletedTasksInGroup = tasksInGroup.filter { it.status != "DONE" }
+            val completedTasksInGroup = tasksInGroup.filter { it.status == "DONE" }
+
+            // Chỉ thêm Header nếu có ít nhất một task (chưa xong hoặc đã xong) trong nhóm
+            if (tasksInGroup.isNotEmpty()) {
+                timelineItems.add(TimelineItem.Header(groupKey))
+
+                // Thêm các task chưa hoàn thành, sắp xếp theo ưu tiên và deadline
+                val sortedNonCompleted = nonCompletedTasksInGroup.sortedWith(
+                    compareByDescending<Task> { it.isHighImpact }.thenBy { it.deadline }
                 )
+                sortedNonCompleted.forEach { timelineItems.add(TimelineItem.TaskItem(it)) }
 
-                sortedTasks.forEach { task ->
-                    timelineItems.add(TimelineItem.TaskItem(task))
+                // Nếu có task đã hoàn thành, thêm Expandable Header
+                if (completedTasksInGroup.isNotEmpty()) {
+                    val isExpanded = expandedGroups.contains(groupKey)
+                    timelineItems.add(
+                        TimelineItem.ExpandableCompletedHeader(
+                            groupKey = groupKey,
+                            count = completedTasksInGroup.size,
+                            isExpanded = isExpanded
+                        )
+                    )
+
+                    // Nếu đang mở rộng, thêm các task đã hoàn thành, sắp xếp theo ngày hoàn thành mới nhất
+                    if (isExpanded) {
+                        val sortedCompleted = completedTasksInGroup.sortedByDescending { it.completedAt }
+                        sortedCompleted.forEach { timelineItems.add(TimelineItem.TaskItem(it)) }
+                    }
                 }
             }
         }
