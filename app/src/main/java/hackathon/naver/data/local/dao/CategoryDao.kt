@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import hackathon.naver.data.local.entity.Category
 import kotlinx.coroutines.flow.Flow
+import androidx.room.Delete
 
 @Dao
 interface CategoryDao {
@@ -23,4 +24,11 @@ interface CategoryDao {
      */
     @Query("SELECT * FROM categories ORDER BY name ASC")
     fun getAllCategories(): Flow<List<Category>>
+
+    /**
+     * Xóa một phân loại khỏi cơ sở dữ liệu.
+     * @param category Đối tượng phân loại cần xóa.
+     */
+    @Delete
+    suspend fun deleteCategory(category: Category)
 }

@@ -129,4 +129,24 @@ class TaskRepository(
         val query = SimpleSQLiteQuery(queryBuilder.toString(), args.toTypedArray())
         return taskDao.searchTasksRaw(query)
     }
+
+    /**
+     * Xóa một phân loại.
+     * @param category Đối tượng Category cần xóa.
+     */
+    suspend fun deleteCategory(category: Category) {
+        categoryDao.deleteCategory(category)
+    }
+
+    /**
+     * Cập nhật phân loại cho một danh sách các công việc.
+     * Dùng để chuyển các công việc từ phân loại bị xóa sang một phân loại mặc định.
+     * @param tasks Danh sách các công việc cần cập nhật.
+     * @param newCategory Tên phân loại mới.
+     */
+    suspend fun updateCategoryForTasks(tasks: List<Task>, newCategory: String) {
+        tasks.forEach { task ->
+            taskDao.updateTask(task.copy(category = newCategory))
+        }
+    }
 }
