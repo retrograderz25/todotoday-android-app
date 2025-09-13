@@ -86,6 +86,12 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
      */
     private val _expandedCompletedGroups = MutableStateFlow<Set<String>>(emptySet())
 
+    /**
+     * CHỨC NĂNG MỚI: State để theo dõi việc có nên hiển thị các công việc đã hoàn thành hay không.
+     * Mặc định là `false` (ẩn).
+     */
+    private val _showCompletedTasks = MutableStateFlow(false)
+    val showCompletedTasks: StateFlow<Boolean> = _showCompletedTasks.asStateFlow()
     //endregion
 
 
@@ -125,8 +131,12 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
 
     /** [PUBLIC] Luồng dữ liệu đã được nhóm thành dòng thời gian (Timeline). */
     val timelineScheduledTasks: StateFlow<List<TimelineItem>> =
-        combine(allTasksForTimeline, _expandedCompletedGroups) { tasks, expandedGroups ->
-            groupTasksIntoTimeline(tasks, expandedGroups)
+        combine(
+            allTasksForTimeline,
+            _expandedCompletedGroups,
+            _showCompletedTasks // <-- THÊM MỚI: Lắng nghe trạng thái này
+        ) { tasks, expandedGroups, showCompleted ->
+            groupTasksIntoTimeline(tasks, expandedGroups, showCompleted)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     /** [PUBLIC] Luồng dữ liệu cho danh sách phẳng trên tab Schedule.
@@ -146,6 +156,13 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
 
 
     //region 3. HÀNH ĐỘNG TỪ NGƯỜI DÙNG (USER ACTIONS)
+
+    /**
+     * CHỨC NĂNG MỚI: Bật/tắt việc hiển thị các công việc đã hoàn thành.
+     */
+    fun toggleShowCompletedTasks() {
+        _showCompletedTasks.update { !it }
+    }
 
     /**
      * Xử lý sự kiện khi người dùng nhấn vào một card công việc để mở rộng hoặc thu gọn.
@@ -283,7 +300,8 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
      */
     private fun groupTasksIntoTimeline(
         allTasks: List<Task>,
-        expandedGroups: Set<String>
+        expandedGroups: Set<String>,
+        showCompleted: Boolean
     ): List<TimelineItem> {
         if (allTasks.isEmpty()) return emptyList()
 
@@ -331,7 +349,7 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
                 sortedNonCompleted.forEach { timelineItems.add(TimelineItem.TaskItem(it)) }
 
                 // Nếu có task đã hoàn thành, thêm Expandable Header
-                if (completedTasksInGroup.isNotEmpty()) {
+                if (showCompleted && completedTasksInGroup.isNotEmpty()) {
                     val isExpanded = expandedGroups.contains(groupKey)
                     timelineItems.add(
                         TimelineItem.ExpandableCompletedHeader(
@@ -341,7 +359,6 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
                         )
                     )
 
-                    // Nếu đang mở rộng, thêm các task đã hoàn thành, sắp xếp theo ngày hoàn thành mới nhất
                     if (isExpanded) {
                         val sortedCompleted = completedTasksInGroup.sortedByDescending { it.completedAt }
                         sortedCompleted.forEach { timelineItems.add(TimelineItem.TaskItem(it)) }

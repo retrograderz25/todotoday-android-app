@@ -148,8 +148,18 @@ fun MainScreen(
             when (currentScreen) {
                 is BottomBarScreen.Schedule -> {
                     val viewMode by allTasksViewModel.currentViewMode.collectAsState()
+                    val showCompleted by allTasksViewModel.showCompletedTasks.collectAsState()
                     TopAppBar(
                         title = { ScheduleAppBarTitle(currentMode = viewMode, onClick = allTasksViewModel::toggleScheduleViewMode) },
+                        actions = { // <-- THÊM MỚI: Thêm `actions`
+                            IconButton(onClick = { allTasksViewModel.toggleShowCompletedTasks() }) {
+                                Icon(
+                                    imageVector = if (showCompleted) Icons.Default.DoneAll else Icons.Default.AllInbox,
+                                    contentDescription = if (showCompleted) "Ẩn việc đã hoàn thành" else "Hiện việc đã hoàn thành",
+                                    tint = Color.White // Đảm bảo icon có màu trắng trên nền xanh
+                                )
+                            }
+                        },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryBlue, titleContentColor = Color.White)
                     )
                 }
