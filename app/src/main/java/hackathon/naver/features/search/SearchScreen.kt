@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import hackathon.naver.data.local.entity.Task
+import hackathon.naver.features.all_tasks.AllTasksViewModel
+import hackathon.naver.features.shared.TaskListView
 import hackathon.naver.features.shared.toDisplayInfo
 import hackathon.naver.ui.components.TaskCard
 import hackathon.naver.util.DateFormatter
@@ -34,6 +36,7 @@ import hackathon.naver.util.DateFormatter
 @Composable
 fun SearchScreen(
     viewModel: SearchViewModel,
+    allTasksViewModel: AllTasksViewModel,
     onNavigateBack: () -> Unit,
     onTaskClick: (Task) -> Unit
 ) {
@@ -110,12 +113,14 @@ fun SearchScreen(
                     Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Không tìm thấy nhiệm vụ nào phù hợp.") }
                 }
                 else -> {
-                    LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-                        items(uiState.searchResults, key = { it.id }) { task ->
-                            val displayInfo = task.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon)
-                            TaskCard(displayInfo = displayInfo, onClick = { onTaskClick(task) })
-                        }
+                    val displayInfos = uiState.searchResults.map {
+                        it.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon)
                     }
+                    TaskListView(
+                        taskDisplayInfos = displayInfos,
+                        viewModel = allTasksViewModel,
+                        onTaskClick = onTaskClick
+                    )
                 }
             }
         }

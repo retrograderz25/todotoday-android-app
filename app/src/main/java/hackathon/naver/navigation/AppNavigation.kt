@@ -21,6 +21,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import hackathon.naver.data.local.AppDatabase
+import hackathon.naver.data.local.entity.Task
 import hackathon.naver.data.repository.TaskRepository
 import hackathon.naver.features.add_edit_task.AddEditTaskScreen
 import hackathon.naver.features.add_edit_task.AddEditTaskViewModel
@@ -68,8 +69,16 @@ fun AppNavigation(
             }
         }
     )
+    val navController = rememberNavController()
 
-    val animationTime: Int = 300
+    // <-- THÊM ĐỊNH NGHĨA Ở ĐÂY
+    // Định nghĩa callback chung để điều hướng đến màn hình Add/Edit.
+    // Biến này sẽ được tái sử dụng ở nhiều nơi.
+    val onTaskClick: (Task) -> Unit = { task ->
+        navController.navigate("${AppRoutes.ADD_EDIT_TASK}/${task.id}")
+    }
+
+    val animationTime: Int = 100
 
     NavHost(
         navController = navController,
@@ -114,11 +123,9 @@ fun AppNavigation(
         composable(route = AppRoutes.SEARCH) {
             SearchScreen(
                 viewModel = searchViewModel,
+                allTasksViewModel = allTasksViewModel,
                 onNavigateBack = { navController.popBackStack() },
-                onTaskClick = { task ->
-                    // Điều hướng đến màn hình edit từ kết quả tìm kiếm
-                    navController.navigate("${AppRoutes.ADD_EDIT_TASK}/${task.id}")
-                }
+                onTaskClick = onTaskClick
             )
         }
 

@@ -30,6 +30,7 @@ import hackathon.naver.features.all_tasks.TimelineItem
 import hackathon.naver.ui.components.SwipeableTask
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 //region 1. DANH SÁCH CÔNG VIỆC DẠNG PHẲNG (FLAT LIST VIEW)
 
