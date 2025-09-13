@@ -6,7 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,21 +14,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import hackathon.naver.util.SettingsDataStore
 import kotlinx.coroutines.launch
 
+//region 1. COMPOSABLE MÀN HÌNH CHÍNH (MAIN SCREEN COMPOSABLE)
+
+/**
+ * Composable chính cho màn hình Hồ sơ (Profile).
+ * Hiển thị các thông tin thống kê hiệu suất tổng quan và cung cấp lối vào cài đặt.
+ *
+ * @param viewModel ViewModel cung cấp các chỉ số thống kê.
+ * @param settingsDataStore Đối tượng để đọc và lưu cài đặt giao diện (chủ đề).
+ * @param onNavigateToStats Callback để điều hướng đến màn hình thống kê chi tiết.
+ */
 @Composable
 fun ProfileScreen(
     viewModel: ProfileViewModel,
     settingsDataStore: SettingsDataStore,
     onNavigateToStats: () -> Unit
 ) {
+    // --- LẮNG NGHE STATE ---
     val uiState by viewModel.uiState.collectAsState()
+    // Lấy trạng thái chủ đề hiện tại từ DataStore, giá trị ban đầu là "System".
     val themeState by settingsDataStore.getTheme.collectAsState(initial = "System")
     val coroutineScope = rememberCoroutineScope()
     var showThemeDialog by remember { mutableStateOf(false) }
 
+    // --- XỬ LÝ DIALOG ---
     if (showThemeDialog) {
         ThemeSelectionDialog(
             currentTheme = themeState,
@@ -36,18 +48,19 @@ fun ProfileScreen(
             onThemeSelected = { newTheme ->
                 coroutineScope.launch {
                     settingsDataStore.saveTheme(newTheme)
-                    showThemeDialog = false
+                    showThemeDialog = false // Tự động đóng dialog sau khi lưu
                 }
             }
         )
     }
 
+    // --- BỐ CỤC GIAO DIỆN ---
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // --- Khu vực Tổng quan ---
+        // --- Khu vực Tổng quan Hiệu suất ---
         item {
             SectionHeader("Tổng quan Hiệu suất")
             Spacer(modifier = Modifier.height(8.dp))
@@ -89,7 +102,12 @@ fun ProfileScreen(
     }
 }
 
-// --- Các Composable phụ ---
+//endregion
+
+
+//region 2. CÁC COMPOSABLE CON (CHILD COMPOSABLES)
+
+/** Một Composable đơn giản để hiển thị tiêu đề cho một khu vực (section). */
 @Composable
 private fun SectionHeader(title: String) {
     Text(
@@ -100,6 +118,7 @@ private fun SectionHeader(title: String) {
     )
 }
 
+/** Một Composable dạng thẻ để hiển thị một chỉ số thống kê. */
 @Composable
 private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
     Card(modifier = modifier) {
@@ -114,6 +133,7 @@ private fun StatCard(label: String, value: String, modifier: Modifier = Modifier
     }
 }
 
+/** Một Composable để hiển thị một mục cài đặt có thể nhấn vào. */
 @Composable
 private fun SettingItem(title: String, selectedValue: String, onClick: () -> Unit) {
     Row(
@@ -127,41 +147,52 @@ private fun SettingItem(title: String, selectedValue: String, onClick: () -> Uni
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(selectedValue, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(Icons.Default.ChevronRight, contentDescription = null)
+        Icon(Icons.Default.ChevronRight, contentDescription = "Navigate")
     }
 }
 
+/**
+ * Composable hiển thị một Dialog cho phép người dùng chọn chủ đề (Sáng, Tối, Hệ thống).
+ *
+ * @param currentTheme Chủ đề hiện tại đang được lưu ("Light", "Dark", "System").
+ * @param onDismiss Callback khi người dùng muốn đóng dialog.
+ * @param onThemeSelected Callback trả về chủ đề mới được chọn ("Light", "Dark", "System").
+ */
 @Composable
 private fun ThemeSelectionDialog(
     currentTheme: String,
     onDismiss: () -> Unit,
     onThemeSelected: (String) -> Unit
 ) {
-    val themes = listOf("Sáng", "Tối", "Theo hệ thống")
-    val themeMap = mapOf("Sáng" to "Light", "Tối" to "Dark", "Theo hệ thống" to "System")
-    val reverseThemeMap = mapOf("Light" to "Sáng", "Dark" to "Tối", "System" to "Theo hệ thống")
+    // Ánh xạ giữa giá trị lưu trữ ("System") và văn bản hiển thị ("Theo hệ thống").
+    val themesToDisplay = listOf("Sáng", "Tối", "Theo hệ thống")
+    val displayToValueMap = mapOf("Sáng" to "Light", "Tối" to "Dark", "Theo hệ thống" to "System")
+    val valueToDisplayMap = mapOf("Light" to "Sáng", "Dark" to "Tối", "System" to "Theo hệ thống")
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Chọn chủ đề") },
         text = {
+            // selectableGroup cho phép các dịch vụ hỗ trợ nhận biết đây là một nhóm các lựa chọn duy nhất.
             Column(Modifier.selectableGroup()) {
-                themes.forEach { themeText ->
+                themesToDisplay.forEach { themeText ->
+                    val themeValue = displayToValueMap[themeText]!!
+                    val isSelected = currentTheme == themeValue
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .height(56.dp)
                             .selectable(
-                                selected = (reverseThemeMap[currentTheme] == themeText),
-                                onClick = { onThemeSelected(themeMap[themeText]!!) },
+                                selected = isSelected,
+                                onClick = { onThemeSelected(themeValue) },
                                 role = Role.RadioButton
                             )
                             .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
-                            selected = (reverseThemeMap[currentTheme] == themeText),
-                            onClick = null
+                            selected = isSelected,
+                            onClick = null // onClick được xử lý bởi modifier `selectable`
                         )
                         Text(
                             text = themeText,
@@ -173,9 +204,9 @@ private fun ThemeSelectionDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Đóng")
-            }
+            TextButton(onClick = onDismiss) { Text("Đóng") }
         }
     )
 }
+
+//endregion

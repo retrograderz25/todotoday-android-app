@@ -1,4 +1,5 @@
 package hackathon.naver.ui.components
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -28,6 +29,18 @@ import hackathon.naver.data.local.entity.Task
 import hackathon.naver.features.shared.TaskDisplayInfo
 import hackathon.naver.ui.theme.ErrorRed
 import hackathon.naver.ui.theme.SuccessGreen
+
+/**
+ * Một Composable bao bọc TaskCard, cho phép người dùng thực hiện hành động
+ * bằng cách vuốt sang trái hoặc sang phải.
+ *
+ * @param displayInfo Dữ liệu cần thiết để hiển thị task.
+ * @param isExpanded Trạng thái cho biết card có đang được mở rộng hay không.
+ * @param onSwipeToComplete Callback được gọi khi vuốt từ trái sang phải (hoàn thành).
+ * @param onSwipeToDelete Callback được gọi khi vuốt từ phải sang trái (xóa).
+ * @param onExpand Callback được gọi khi người dùng nhấn vào card.
+ * @param onEdit Callback được gọi khi người dùng nhấn giữ hoặc nhấn đúp vào card.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwipeableTask(
@@ -35,30 +48,38 @@ fun SwipeableTask(
     isExpanded: Boolean,
     onSwipeToComplete: (Task) -> Unit,
     onSwipeToDelete: (Task) -> Unit,
-    onExpand: () -> Unit, // Thay cho onClick
-    onEdit: () -> Unit    // Cho việc nhấn giữ/nhấn đúp
+    onExpand: () -> Unit,
+    onEdit: () -> Unit
 ) {
     val task = displayInfo.task
+    // Trạng thái để quản lý việc ẩn/hiện của item sau khi vuốt.
     var show by remember { mutableStateOf(true) }
+
+    // Quản lý trạng thái của cử chỉ vuốt để xóa/hoàn thành.
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { dismissValue ->
             when (dismissValue) {
+                // Vuốt từ phải sang trái -> Xóa
                 SwipeToDismissBoxValue.EndToStart -> {
                     onSwipeToDelete(task)
-                    show = false
-                    true
+                    show = false // Bắt đầu animation biến mất
+                    true // Xác nhận thay đổi trạng thái
                 }
+                // Vuốt từ trái sang phải -> Hoàn thành
                 SwipeToDismissBoxValue.StartToEnd -> {
                     onSwipeToComplete(task)
-                    show = false
-                    true
+                    show = false // Bắt đầu animation biến mất
+                    true // Xác nhận thay đổi trạng thái
                 }
+                // Trạng thái chờ, không làm gì cả
                 SwipeToDismissBoxValue.Settled -> false
             }
         },
+        // Yêu cầu người dùng phải vuốt 1/3 chiều rộng của item để kích hoạt hành động.
         positionalThreshold = { it * .33f }
     )
 
+    // Animation cho việc xóa item khỏi danh sách một cách mượt mà.
     AnimatedVisibility(
         visible = show,
         exit = shrinkVertically(
@@ -68,10 +89,11 @@ fun SwipeableTask(
     ) {
         SwipeToDismissBox(
             state = dismissState,
+            // Nội dung nền hiển thị phía sau khi người dùng vuốt.
             backgroundContent = {
                 SwipeBackground(dismissDirection = dismissState.targetValue)
             },
-
+            // Nội dung chính của item.
             content = {
                 TaskCard(
                     displayInfo = displayInfo,
@@ -83,7 +105,20 @@ fun SwipeableTask(
         )
     }
 }
-// --- BẮT ĐẦU PHIÊN BẢN TASKCARD MỚI ---
+
+
+// --- COMPONENT TASKCARD ---
+
+/**
+ * Composable hiển thị thông tin chi tiết của một công việc dưới dạng thẻ (Card).
+ * Hỗ trợ các cử chỉ nhấn, nhấn đúp và nhấn giữ.
+ *
+ * @param displayInfo Dữ liệu cần thiết để hiển thị task.
+ * @param isExpanded Trạng thái cho biết card có đang được mở rộng hay không.
+ * @param onExpand Callback được gọi khi người dùng nhấn vào card.
+ * @param onEdit Callback được gọi khi người dùng nhấn giữ hoặc nhấn đúp.
+ * @param modifier Modifier cho phép tùy chỉnh từ bên ngoài.
+ */
 @Composable
 fun TaskCard(
     displayInfo: TaskDisplayInfo,
@@ -99,25 +134,22 @@ fun TaskCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp, horizontal = 8.dp)
-            // Animation mượt mà khi kích thước thay đổi
-            .animateContentSize()
-            // Xử lý các loại cử chỉ khác nhau
+            .animateContentSize() // Animation khi kích thước thay đổi (lúc mở rộng/thu gọn).
             .pointerInput(task.id) {
                 detectTapGestures(
-                    onTap = { onExpand() },        // Nhấn 1 lần
-                    onDoubleTap = { onEdit() },    // Nhấn đúp
-                    onLongPress = {                // Nhấn giữ
+                    onTap = { onExpand() },
+                    onDoubleTap = { onEdit() },
+                    onLongPress = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onEdit()
                     }
                 )
             },
-
-        // Tăng độ nổi để làm nổi bật card đang mở rộng
         elevation = CardDefaults.cardElevation(
+            // Tăng độ nổi của card khi được mở rộng để tạo sự tập trung.
             defaultElevation = if (isExpanded) 8.dp else 2.dp
         ),
-
+        // Thêm viền nếu có màu viền được chỉ định.
         border = if (displayInfo.borderColor != Color.Transparent) BorderStroke(2.dp, displayInfo.borderColor) else null
     ) {
         Column(
@@ -126,7 +158,7 @@ fun TaskCard(
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // Phần luôn hiển thị
+            // -- Phần nội dung luôn hiển thị --
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = if (task.isHighImpact) "🔥" else "⭐",
@@ -141,18 +173,18 @@ fun TaskCard(
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                // Bạn có thể dùng displayInfo.formattedDeadline ở đây
                 text = "${task.category} • Deadline: ${displayInfo.formattedDeadline}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // Phần chỉ hiển thị khi mở rộng
+            // -- Phần nội dung chỉ hiển thị khi mở rộng --
             if (isExpanded) {
                 Divider(modifier = Modifier.padding(vertical = 12.dp))
 
                 task.description?.let {
-                    if (it.isNotBlank()) { // Chỉ hiển thị nếu có mô tả
+                    // Chỉ hiển thị mục mô tả nếu nội dung không rỗng.
+                    if (it.isNotBlank()) {
                         Text(
                             text = "Mô tả: $it",
                             style = MaterialTheme.typography.bodyMedium,
@@ -168,18 +200,28 @@ fun TaskCard(
         }
     }
 }
-// --- KẾT THÚC PHIÊN BẢN TASKCARD MỚI ---
+
+
+// --- COMPONENT SWIPE BACKGROUND ---
+
+/**
+ * Composable hiển thị nền (icon và màu sắc) khi người dùng vuốt `TaskCard`.
+ *
+ * @param dismissDirection Hướng vuốt hiện tại của người dùng.
+ */
 @Composable
 fun SwipeBackground(dismissDirection: SwipeToDismissBoxValue) {
-    // <<< TOÀN BỘ LOGIC NÀY SẼ ĐƯỢC THAY ĐỔI
+    // Animation chuyển đổi màu nền một cách mượt mà.
     val color by animateColorAsState(
         targetValue = when (dismissDirection) {
-            SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primaryContainer
-            SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
-            SwipeToDismissBoxValue.Settled -> Color.Transparent
+            SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primaryContainer // Hoàn thành
+            SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer   // Xóa
+            SwipeToDismissBoxValue.Settled -> Color.Transparent                             // Trạng thái tĩnh
         },
         label = "swipe background color"
     )
+
+    // Animation chuyển đổi màu icon.
     val iconColor by animateColorAsState(
         targetValue = when (dismissDirection) {
             SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.onPrimaryContainer
@@ -188,11 +230,15 @@ fun SwipeBackground(dismissDirection: SwipeToDismissBoxValue) {
         },
         label = "swipe icon color"
     )
+
+    // Chọn icon dựa trên hướng vuốt.
     val icon = when (dismissDirection) {
         SwipeToDismissBoxValue.StartToEnd -> Icons.Default.Check
         SwipeToDismissBoxValue.EndToStart -> Icons.Default.Delete
         SwipeToDismissBoxValue.Settled -> null
     }
+
+    // Căn chỉnh vị trí icon dựa trên hướng vuốt.
     val alignment = when (dismissDirection) {
         SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
         SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd

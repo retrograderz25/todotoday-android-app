@@ -1,10 +1,13 @@
 package hackathon.naver.features.focus_zone
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -12,96 +15,87 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import hackathon.naver.data.local.entity.Task
 import hackathon.naver.features.all_tasks.AllTasksViewModel
 import hackathon.naver.features.shared.TaskListView
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.*
 
+//region 1. COMPOSABLE MÀN HÌNH CHÍNH (MAIN SCREEN COMPOSABLE)
+
+/**
+ * Composable chính cho màn hình Focus Zone.
+ * Màn hình này cho phép người dùng xem các công việc khẩn cấp (Focus Zone)
+ * hoặc xử lý các công việc mới (Inbox), và lọc chúng theo phân loại.
+ *
+ * @param focusZoneViewModel ViewModel quản lý trạng thái và logic riêng của màn hình này.
+ * @param allTasksViewModel ViewModel chung, được sử dụng để các component con (như TaskListView)
+ *                          thực hiện các hành động chung như xóa/hoàn thành task.
+ * @param onTaskClick Callback để điều hướng đến màn hình chỉnh sửa khi người dùng chọn một công việc.
+ */
 @Composable
 fun FocusZoneScreen(
     focusZoneViewModel: FocusZoneViewModel,
-    allTasksViewModel: AllTasksViewModel, // Vẫn cần để thực hiện hành động (hoàn thành/xóa)
+    allTasksViewModel: AllTasksViewModel,
     onTaskClick: (Task) -> Unit
 ) {
     val uiState by focusZoneViewModel.uiState.collectAsState()
 
-    // --- Xử lý Dialog Thêm Category ---
+    // --- XỬ LÝ DIALOG ---
+    // Hiển thị dialog thêm phân loại mới khi cờ `showAddCategoryDialog` là true.
     if (uiState.showAddCategoryDialog) {
         AddCategoryDialog(
             newCategoryName = uiState.newCategoryName,
             error = uiState.newCategoryError,
-            onNameChange = { focusZoneViewModel.onNewCategoryNameChange(it) },
-            onConfirm = { focusZoneViewModel.saveNewCategory() },
+            onNameChange = focusZoneViewModel::onNewCategoryNameChange,
+            onConfirm = focusZoneViewModel::saveNewCategory,
             onDismiss = { focusZoneViewModel.showAddCategoryDialog(false) }
         )
     }
 
+    // --- ANIMATION NỀN ---
+    // Animate màu nền khi chuyển đổi giữa chế độ xem Inbox và Focus Zone.
     val backgroundColor by animateColorAsState(
-        targetValue = if (uiState.isShowingInbox) {
-            // Màu nền "dịu mắt" khi đang ở chế độ xem Inbox.
-            // surfaceVariant là một lựa chọn tốt từ theme, nó hơi khác so với nền chính.
-            MaterialTheme.colorScheme.surfaceVariant
-        } else {
-            // Trở về màu nền mặc định của ứng dụng.
-            MaterialTheme.colorScheme.background
-        },
+        targetValue = if (uiState.isShowingInbox) MaterialTheme.colorScheme.surfaceVariant
+        else MaterialTheme.colorScheme.background,
         label = "FocusZoneBackgroundColor"
     )
 
-
+    // --- BỐ CỤC GIAO DIỆN ---
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(backgroundColor)
     ) {
-        // --- THÊM MỚI: Khu vực Inbox ---
+        // Component thẻ Inbox
         InboxCard(
             inboxTaskCount = uiState.inboxTasks.size,
             isSelected = uiState.isShowingInbox,
-            onClick = {
-                // Khi nhấn vào, chuyển đổi chế độ xem
-                focusZoneViewModel.toggleInboxView(!uiState.isShowingInbox)
-            }
+            onClick = { focusZoneViewModel.toggleInboxView(!uiState.isShowingInbox) }
         )
 
-//        Spacer(modifier = Modifier.height(8.dp))
-
-        // --- Khu vực Bộ lọc (Filter Chips) ---
+        // Component nhóm Filter Chip
         FilterChipGroup(
             categories = uiState.categories,
             selectedCategory = uiState.selectedCategory,
-            onCategorySelected = { category ->
-                focusZoneViewModel.selectCategory(category)
-            },
-            onAddNewCategoryClick = {
-                // Mở dialog khi nhấn nút "Thêm"
-                focusZoneViewModel.showAddCategoryDialog(true)
-            }
+            onCategorySelected = focusZoneViewModel::selectCategory,
+            onAddNewCategoryClick = { focusZoneViewModel.showAddCategoryDialog(true) }
         )
 
-        // --- Khu vực Danh sách Task ---
-        // <<< LOGIC MỚI: Hiển thị danh sách phù hợp
+        // Component danh sách công việc
+        // Hiển thị danh sách INBOX hoặc FOCUS tùy thuộc vào trạng thái `isShowingInbox`.
         val tasksToShow = if (uiState.isShowingInbox) uiState.inboxTasks else uiState.focusTasks
 
         if (tasksToShow.isNotEmpty()) {
             TaskListView(
                 taskDisplayInfos = tasksToShow,
-                viewModel = allTasksViewModel,
+                viewModel = allTasksViewModel, // Sử dụng ViewModel chung cho các hành động
                 onTaskClick = onTaskClick
             )
         } else {
-            // Xử lý Trạng thái Rỗng
-            val emptyText = if (uiState.isShowingInbox) {
-                "Hộp thư đến trống! Mọi thứ đã được sắp xếp."
-            } else {
-                "Tuyệt vời! Không có việc khẩn cấp nào trong mục này."
-            }
+            // Hiển thị thông báo khi danh sách rỗng.
+            val emptyText = if (uiState.isShowingInbox) "Hộp thư đến trống! Mọi thứ đã được sắp xếp."
+            else "Tuyệt vời! Không có việc khẩn cấp nào trong mục này."
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
@@ -116,6 +110,18 @@ fun FocusZoneScreen(
     }
 }
 
+//endregion
+
+
+//region 2. CÁC COMPOSABLE CON (CHILD COMPOSABLES)
+
+/**
+ * Composable hiển thị thẻ "Hộp thư đến" (Inbox).
+ *
+ * @param inboxTaskCount Số lượng công việc trong inbox.
+ * @param isSelected `true` nếu thẻ này đang được chọn (chế độ xem Inbox đang hoạt động).
+ * @param onClick Callback được gọi khi người dùng nhấn vào thẻ.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InboxCard(
@@ -157,6 +163,14 @@ private fun InboxCard(
     }
 }
 
+/**
+ * Composable hiển thị một nhóm các Filter Chip để lọc theo phân loại.
+ *
+ * @param categories Danh sách các tên phân loại để hiển thị.
+ * @param selectedCategory Phân loại hiện đang được chọn.
+ * @param onCategorySelected Callback được gọi khi một phân loại được chọn.
+ * @param onAddNewCategoryClick Callback được gọi khi nhấn nút "Thêm phân loại".
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FilterChipGroup(
@@ -167,7 +181,7 @@ private fun FilterChipGroup(
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(categories) { category ->
@@ -176,36 +190,30 @@ private fun FilterChipGroup(
                 selected = isSelected,
                 onClick = { onCategorySelected(category) },
                 label = { Text(category) },
-                leadingIcon = if (isSelected) {
-                    {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = "Selected",
-                            modifier = Modifier.size(FilterChipDefaults.IconSize)
-                        )
-                    }
-                } else {
-                    null
-                }
+                leadingIcon = if (isSelected) { { Icon(Icons.Filled.Check, "Selected", Modifier.size(FilterChipDefaults.IconSize)) } } else null
             )
         }
+        // Nút chip để thêm phân loại mới
         item {
             InputChip(
                 selected = false,
                 onClick = onAddNewCategoryClick,
-                label = { Text("Thêm phân loại") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Add Category",
-                        modifier = Modifier.size(FilterChipDefaults.IconSize)
-                    )
-                }
+                label = { Text("Thêm") },
+                leadingIcon = { Icon(Icons.Default.Add, "Add Category", Modifier.size(FilterChipDefaults.IconSize)) }
             )
         }
     }
 }
 
+/**
+ * Composable hiển thị Dialog để người dùng nhập tên cho phân loại mới.
+ *
+ * @param newCategoryName Giá trị hiện tại của trường nhập liệu.
+ * @param error Thông báo lỗi (nếu có).
+ * @param onNameChange Callback khi giá trị trường nhập liệu thay đổi.
+ * @param onConfirm Callback khi nhấn nút "Lưu".
+ * @param onDismiss Callback khi người dùng muốn đóng dialog.
+ */
 @Composable
 private fun AddCategoryDialog(
     newCategoryName: String,
@@ -239,14 +247,12 @@ private fun AddCategoryDialog(
             TextButton(
                 onClick = onConfirm,
                 enabled = newCategoryName.isNotBlank() && error == null
-            ) {
-                Text("Lưu")
-            }
+            ) { Text("Lưu") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Hủy")
-            }
+            TextButton(onClick = onDismiss) { Text("Hủy") }
         }
     )
 }
+
+//endregion

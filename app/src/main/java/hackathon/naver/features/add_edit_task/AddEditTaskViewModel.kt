@@ -8,47 +8,67 @@ import hackathon.naver.data.local.entity.Task
 import hackathon.naver.data.repository.TaskRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-// UiState được mở rộng để quản lý toàn bộ màn hình
+//region 1. UI STATE DEFINITION
+
+/**
+ * Lớp dữ liệu (data class) đại diện cho toàn bộ trạng thái của màn hình Add/Edit.
+ * Sử dụng một đối tượng duy nhất giúp quản lý trạng thái dễ dàng và nhất quán hơn.
+ */
 data class AddEditTaskUiState(
+    // --- Dữ liệu của Task ---
     val title: String = "",
     val description: String = "",
     val deadline: Long = System.currentTimeMillis(),
     val estimatedTime: String = "", // Lưu dưới dạng String để TextField xử lý
-    val category: String = "Học tập", // Giá trị mặc định
+    val category: String = "Học tập",
     val isHighImpact: Boolean = false,
+    val reminderMinutes: Int? = null,
 
+    // --- Trạng thái của màn hình ---
     val isNewTask: Boolean = true,
-    val isTaskSaved: Boolean = false,
-    val isTaskDeleted: Boolean = false,
+    val isTaskSaved: Boolean = false, // Dùng để trigger điều hướng quay lại
+    val isTaskDeleted: Boolean = false, // Dùng để trigger điều hướng quay lại
     val isSaveButtonEnabled: Boolean = false,
 
-    // Trạng thái quản lý dialog
+    // --- Trạng thái quản lý Dialog ---
     val showDatePicker: Boolean = false,
     val showTimePicker: Boolean = false,
     val showDeleteConfirmDialog: Boolean = false,
 
+    // --- Dữ liệu hỗ trợ ---
     val availableCategories: List<String> = emptyList(),
-
-    val reminderMinutes: Int? = null, // Lưu lựa chọn của người dùng (ví dụ: 15, 60, 1440)
-    val reminderConfirmationText: String = "" // Lưu dòng chữ xác nhận (ví dụ: "Sẽ thông báo lúc 16:00...")
+    val reminderConfirmationText: String = "" // Dòng chữ xác nhận thời gian thông báo
 )
+
+//endregion
+
 
 class AddEditTaskViewModel(
     private val repository: TaskRepository
 ) : ViewModel() {
 
-    // Lấy danh sách category và đưa vào StateFlow
+    //region 2. STATE & INITIALIZATION
+
+    /** ID của task đang được chỉnh sửa. Mặc định là -1 cho task mới. */
+    private var taskId: Int = -1
+
+    /** StateFlow riêng tư để quản lý trạng thái UI. */
+    private val _uiState = MutableStateFlow(AddEditTaskUiState())
+    /** StateFlow công khai, chỉ cho phép đọc, để UI quan sát. */
+    val uiState: StateFlow<AddEditTaskUiState> = _uiState.asStateFlow()
+
+    /** Lấy danh sách category từ repository và cập nhật vào UiState. */
     private val _availableCategories = repository.allCategories
         .map { cats -> cats.map { it.name }.sorted() }
         .stateIn(
@@ -57,10 +77,7 @@ class AddEditTaskViewModel(
             initialValue = emptyList()
         )
 
-    private var taskId: Int = -1
-    private val _uiState = MutableStateFlow(AddEditTaskUiState())
-    val uiState: StateFlow<AddEditTaskUiState> = _uiState.asStateFlow()
-
+    /** Các tùy chọn cho việc cài đặt thông báo, được định nghĩa sẵn. */
     val reminderOptions = mapOf(
         "Không thông báo" to null,
         "5 phút trước" to 5,
@@ -73,7 +90,7 @@ class AddEditTaskViewModel(
     )
 
     init {
-        // Kết hợp state của các trường nhập liệu với danh sách category
+        // Lắng nghe sự thay đổi của danh sách categories và cập nhật vào uiState.
         viewModelScope.launch {
             _availableCategories.collect { categories ->
                 _uiState.update { it.copy(availableCategories = categories) }
@@ -81,18 +98,28 @@ class AddEditTaskViewModel(
         }
     }
 
+    //endregion
+
+
+    //region 3. DATA LOADING
+
+    /**
+     * Tải dữ liệu của một task dựa vào ID. Nếu ID là -1, chuẩn bị cho việc tạo task mới.
+     * @param id ID của task cần tải.
+     */
     fun loadTaskById(id: Int) {
-        if (id == this.taskId) return
+        if (id == this.taskId) return // Tránh tải lại dữ liệu không cần thiết
         this.taskId = id
 
-        if (id == -1) {
+        if (id == -1) { // Trường hợp tạo task mới
             _uiState.update {
                 it.copy(
                     isNewTask = true,
+                    // Đặt category mặc định là category đầu tiên trong danh sách
                     category = _availableCategories.value.firstOrNull() ?: "Cá nhân"
                 )
             }
-        } else {
+        } else { // Trường hợp chỉnh sửa task đã có
             viewModelScope.launch {
                 val task = repository.getTaskById(id)
                 if (task != null) {
@@ -109,27 +136,25 @@ class AddEditTaskViewModel(
                             reminderMinutes = task.reminderMinutesBefore
                         )
                     }
+                    // Cập nhật dòng chữ xác nhận thông báo sau khi tải dữ liệu xong
                     updateReminderConfirmationText()
                 }
             }
         }
     }
 
-    // --- THÊM MỚI: Hàm xử lý khi người dùng chọn một tùy chọn thông báo ---
-    fun onReminderChange(minutes: Int?) {
-        _uiState.update { it.copy(reminderMinutes = minutes) }
-        updateReminderConfirmationText() // Cập nhật lại text xác nhận
-    }
+    //endregion
 
 
-
-    // --- Các hàm xử lý sự kiện từ UI ---
+    //region 4. UI EVENT HANDLERS (Xử lý sự kiện từ UI)
 
     fun onTitleChange(newTitle: String) {
-        _uiState.update { it.copy(
-            title = newTitle,
-            isSaveButtonEnabled = newTitle.isNotBlank() // Nút Save được bật/tắt dựa trên title
-        ) }
+        _uiState.update {
+            it.copy(
+                title = newTitle,
+                isSaveButtonEnabled = newTitle.isNotBlank()
+            )
+        }
     }
 
     fun onDescriptionChange(newDescription: String) {
@@ -141,7 +166,7 @@ class AddEditTaskViewModel(
     }
 
     fun onEstimatedTimeChange(newTime: String) {
-        // Chỉ cho phép nhập số
+        // Chỉ cho phép cập nhật state nếu chuỗi nhập vào là số
         if (newTime.all { it.isDigit() }) {
             _uiState.update { it.copy(estimatedTime = newTime) }
         }
@@ -151,14 +176,25 @@ class AddEditTaskViewModel(
         _uiState.update { it.copy(isHighImpact = isHighImpact) }
     }
 
+    fun onReminderChange(minutes: Int?) {
+        _uiState.update { it.copy(reminderMinutes = minutes) }
+        updateReminderConfirmationText()
+    }
+
     fun onDeadlineDateSelected(dateMillis: Long) {
         val calendar = Calendar.getInstance().apply { timeInMillis = dateMillis }
         val currentDeadline = Calendar.getInstance().apply { timeInMillis = uiState.value.deadline }
-        // Giữ lại giờ và phút cũ, chỉ cập nhật ngày tháng năm
+        // Giữ lại giờ và phút từ state hiện tại, chỉ cập nhật ngày-tháng-năm
         calendar.set(Calendar.HOUR_OF_DAY, currentDeadline.get(Calendar.HOUR_OF_DAY))
         calendar.set(Calendar.MINUTE, currentDeadline.get(Calendar.MINUTE))
 
-        _uiState.update { it.copy(deadline = calendar.timeInMillis, showDatePicker = false, showTimePicker = true) }
+        _uiState.update {
+            it.copy(
+                deadline = calendar.timeInMillis,
+                showDatePicker = false,
+                showTimePicker = true // Tự động mở TimePicker sau khi chọn ngày
+            )
+        }
         updateReminderConfirmationText()
     }
 
@@ -170,63 +206,43 @@ class AddEditTaskViewModel(
         updateReminderConfirmationText()
     }
 
-    private fun updateReminderConfirmationText() {
-        val state = _uiState.value
-        if (state.reminderMinutes == null) {
-            _uiState.update { it.copy(reminderConfirmationText = "") }
-            return
-        }
+    //endregion
 
-        val deadline = state.deadline
-        val reminderMillis = state.reminderMinutes * 60 * 1000L
-        val notificationTime = deadline - reminderMillis
 
-        // Định dạng lại thời gian thông báo để hiển thị cho người dùng
-        val formattedTime = SimpleDateFormat("HH:mm, dd/MM/yyyy", Locale.getDefault()).format(
-            Date(
-                notificationTime
-            )
-        )
-        val confirmationText = "Sẽ thông báo lúc $formattedTime."
-        _uiState.update { it.copy(reminderConfirmationText = confirmationText) }
-    }
-
+    //region 5. DIALOG VISIBILITY HANDLERS
 
     fun showDatePicker(show: Boolean) {
         _uiState.update { it.copy(showDatePicker = show) }
+    }
+
+    fun showTimePicker(show: Boolean) {
+        _uiState.update { it.copy(showTimePicker = show) }
     }
 
     fun showDeleteConfirmDialog(show: Boolean) {
         _uiState.update { it.copy(showDeleteConfirmDialog = show) }
     }
 
-    // --- Các hành động chính ---
+    //endregion
+
+
+    //region 6. CORE ACTIONS (Lưu & Xóa)
 
     fun saveTask() {
-        if (!uiState.value.isSaveButtonEnabled) return
+        if (!uiState.value.isSaveButtonEnabled) return // Kiểm tra điều kiện có thể lưu
 
         viewModelScope.launch {
             val currentState = uiState.value
-
-            // SỬA Ở ĐÂY: Lấy createdAt một cách an toàn
-            val createdAtValue = if (taskId == -1) {
-                // Nếu là task mới, dùng thời gian hiện tại
-                System.currentTimeMillis()
-            } else {
-                // Nếu là task cũ, lấy createdAt từ DB, nếu không có thì dùng thời gian hiện tại
-                repository.getTaskById(taskId)?.createdAt ?: System.currentTimeMillis()
-            }
-
             val currentTask = if (taskId != -1) repository.getTaskById(taskId) else null
 
+            // Xác định `createdAt`: dùng giá trị cũ nếu có, nếu không thì dùng thời gian hiện tại
+            val createdAtValue = currentTask?.createdAt ?: System.currentTimeMillis()
+
+            // Xác định `status` dựa trên logic nghiệp vụ
             val status = when {
-                // TH1: Task mới, chỉ có title -> INBOX
                 currentTask == null && currentState.description.isBlank() && currentState.estimatedTime.isBlank() -> "INBOX"
-                // TH2: Task cũ là INBOX, được cập nhật thêm thông tin -> TODO
                 currentTask?.status == "INBOX" -> "TODO"
-                // TH3: Task mới nhưng đã đủ thông tin -> TODO
                 currentTask == null -> "TODO"
-                // TH4: Các trường hợp khác (đang là TODO/DONE) -> giữ nguyên
                 else -> currentTask.status
             }
 
@@ -244,30 +260,42 @@ class AddEditTaskViewModel(
             )
             repository.insert(taskToSave)
             _uiState.update { it.copy(isTaskSaved = true) }
-            // TODO: Gọi NotificationScheduler tại đây sau khi lưu thành công
-            // NotificationScheduler.schedule(context, taskToSave)
         }
-
     }
+
     fun deleteTask() {
         if (taskId != -1) {
             viewModelScope.launch {
-                val currentState = uiState.value
-                val taskToDelete = Task(
-                    id = taskId,
-                    title = currentState.title,
-                    deadline = currentState.deadline,
-                    // Các trường khác không quan trọng khi xóa
-                    description = null,
-                    estimatedTime = 0,
-                    category = "",
-                    isHighImpact = false,
-                    status = "",
-                    createdAt = 0L
-                )
+                val taskToDelete = repository.getTaskById(taskId) ?: return@launch
                 repository.delete(taskToDelete)
                 _uiState.update { it.copy(isTaskDeleted = true) }
             }
         }
     }
+
+    //endregion
+
+
+    //region 7. PRIVATE HELPERS
+
+    /**
+     * Cập nhật dòng chữ xác nhận thời gian thông báo dựa trên `deadline` và `reminderMinutes`.
+     */
+    private fun updateReminderConfirmationText() {
+        val state = _uiState.value
+        if (state.reminderMinutes == null) {
+            _uiState.update { it.copy(reminderConfirmationText = "") }
+            return
+        }
+
+        val deadline = state.deadline
+        val reminderMillis = state.reminderMinutes * 60 * 1000L
+        val notificationTime = deadline - reminderMillis
+
+        val formattedTime = SimpleDateFormat("HH:mm, dd/MM/yyyy", Locale.getDefault()).format(Date(notificationTime))
+        val confirmationText = "Sẽ thông báo lúc $formattedTime."
+        _uiState.update { it.copy(reminderConfirmationText = confirmationText) }
+    }
+
+    //endregion
 }

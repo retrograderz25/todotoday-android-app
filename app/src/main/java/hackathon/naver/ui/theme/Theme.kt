@@ -11,25 +11,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-// Bảng màu cho Chế độ Tối (Dark Theme) - Thiết kế lại
+/**
+ * Bảng màu tùy chỉnh cho Giao diện Tối (Dark Theme).
+ * Các màu sắc được lựa chọn cẩn thận để đảm bảo độ tương phản tốt và trải nghiệm người dùng dễ chịu.
+ */
 private val DarkColorScheme = darkColorScheme(
-    primary = PrimaryBlueLight,     // Dùng màu xanh nhạt hơn để có độ tương phản tốt
-    secondary = PrimaryBlueLight,   // Có thể dùng chung hoặc tạo màu riêng
-    tertiary = AccentYellow,        // Màu vàng nhấn vẫn nổi bật
-    background = DarkBackground,    // Nền xám than đậm, tạo chiều sâu
-    surface = DarkSurface,          // Bề mặt thẻ/component sáng hơn nền
+    primary = PrimaryBlueLight,
+    secondary = PrimaryBlueLight,
+    tertiary = AccentYellow,
+    background = DarkBackground,
+    surface = DarkSurface,
     error = ErrorRed,
 
-    // Màu chữ "On" - màu của văn bản/icon hiển thị TRÊN các màu nền tương ứng
-    onPrimary = DarkBackground,     // Chữ màu tối trên nền Primary sáng
+    // Định nghĩa màu cho các thành phần hiển thị TRÊN các màu nền tương ứng.
+    // Ví dụ: onPrimary là màu của văn bản/icon nằm trên một container có màu primary.
+    onPrimary = DarkBackground,
     onSecondary = DarkBackground,
-    onTertiary = DarkBackground,    // Chữ màu tối trên nền Vàng sáng
-    onBackground = TextOnDark,      // Chữ trắng ngà trên nền tối
-    onSurface = TextOnDark,         // Chữ trắng ngà trên bề mặt tối
+    onTertiary = DarkBackground,
+    onBackground = TextOnDark,
+    onSurface = TextOnDark,
     onError = Color.White
 )
 
-// Bảng màu cho Chế độ Sáng (Light Theme) - Giữ nguyên
+/**
+ * Bảng màu tùy chỉnh cho Giao diện Sáng (Light Theme).
+ */
 private val LightColorScheme = lightColorScheme(
     primary = PrimaryBlue,
     secondary = PrimaryBlue,
@@ -38,7 +44,7 @@ private val LightColorScheme = lightColorScheme(
     surface = SurfaceWhite,
     error = ErrorRed,
 
-    // Màu chữ "On"
+    // Định nghĩa màu cho các thành phần hiển thị TRÊN các màu nền tương ứng.
     onPrimary = Color.White,
     onSecondary = Color.White,
     onTertiary = TextPrimary,
@@ -47,23 +53,34 @@ private val LightColorScheme = lightColorScheme(
     onError = Color.White
 )
 
+/**
+ * Composable chính để áp dụng theme cho toàn bộ ứng dụng.
+ * Composable này sẽ quyết định sử dụng bảng màu nào (Sáng, Tối, hay Dynamic Color)
+ * dựa trên cài đặt của hệ thống và phiên bản Android.
+ *
+ * @param darkTheme Xác định có sử dụng theme tối hay không. Mặc định là theo cài đặt hệ thống.
+ * @param dynamicColor Cho phép sử dụng màu sắc động (Material You) trên Android 12+.
+ *                     Nếu được bật, theme sẽ tự động điều chỉnh theo hình nền của người dùng.
+ * @param content Nội dung Composable con sẽ được áp dụng theme này.
+ */
 @Composable
 fun AppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true, // Giữ tùy chọn Material You cho Android 12+
+    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
-        // Ưu tiên Dynamic Color nếu được bật và hỗ trợ
+        // Ưu tiên Dynamic Color (Material You) nếu được bật và thiết bị hỗ trợ (Android 12+).
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        // Nếu không, dùng bảng màu tùy chỉnh của chúng ta
+        // Nếu không, sử dụng bảng màu tùy chỉnh đã định nghĩa.
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
 
+    // Áp dụng colorScheme, typography và hiển thị nội dung của ứng dụng.
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,

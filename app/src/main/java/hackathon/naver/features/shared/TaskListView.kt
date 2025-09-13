@@ -1,20 +1,5 @@
-// Vị trí: features/shared/TaskListView.kt
-
 package hackathon.naver.features.shared
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import hackathon.naver.data.local.entity.Task
-import hackathon.naver.features.all_tasks.AllTasksViewModel
-import hackathon.naver.ui.components.SwipeableTask
-import hackathon.naver.features.all_tasks.TimelineItem
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -24,50 +9,86 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.*
-import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.modifier.modifierLocalConsumer
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import hackathon.naver.data.local.entity.Task
+import hackathon.naver.features.all_tasks.AllTasksViewModel
+import hackathon.naver.features.all_tasks.TimelineItem
+import hackathon.naver.ui.components.SwipeableTask
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 
+//region 1. DANH SÁCH CÔNG VIỆC DẠNG PHẲNG (FLAT LIST VIEW)
+
+/**
+ * Một Composable có thể tái sử dụng để hiển thị một danh sách phẳng các công việc.
+ * Composable này yêu cầu danh sách đầu vào phải là `List<TaskDisplayInfo>`,
+ * nghĩa là logic chuẩn bị dữ liệu hiển thị phải được thực hiện trước khi gọi Composable này.
+ *
+ * @param taskDisplayInfos Danh sách các công việc đã được xử lý để hiển thị.
+ * @param viewModel ViewModel chung để xử lý các hành động (hoàn thành, xóa, mở rộng).
+ * @param onTaskClick Callback được gọi khi người dùng muốn chỉnh sửa một công việc (nhấn giữ/đúp).
+ */
 @Composable
 fun TaskListView(
-    // SỬA Ở ĐÂY: Nhận vào List<TaskDisplayInfo>
     taskDisplayInfos: List<TaskDisplayInfo>,
     viewModel: AllTasksViewModel,
     onTaskClick: (Task) -> Unit
 ) {
+    // Lắng nghe trạng thái ID của task đang được mở rộng từ ViewModel.
     val expandedTaskId by viewModel.expandedTaskId.collectAsStateWithLifecycle()
+
     LazyColumn(
-        modifier = Modifier
-            .padding(horizontal = 8.dp, vertical = 4.dp) // Xóa padding ở đây để mỗi màn hình tự quyết định
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         items(
-            items = taskDisplayInfos, // Sử dụng danh sách mới
-            key = { displayInfo -> displayInfo.task.id } // Key vẫn là task.id
+            items = taskDisplayInfos,
+            // Cung cấp một key duy nhất cho mỗi item để tối ưu hóa hiệu suất của LazyColumn.
+            key = { displayInfo -> displayInfo.task.id }
         ) { displayInfo ->
             SwipeableTask(
                 displayInfo = displayInfo,
                 onSwipeToComplete = { viewModel.markTaskAsDone(it) },
                 onSwipeToDelete = { viewModel.deleteTaskWithUndo(it) },
-                // 2. Cung cấp trạng thái mở rộng cho mỗi card
+                // Trạng thái mở rộng được quyết định bằng cách so sánh ID của task hiện tại
+                // với ID đang được lưu trong ViewModel.
                 isExpanded = displayInfo.task.id == expandedTaskId,
-
-                // 3. Khi người dùng nhấn 1 lần (onExpand), gọi hàm trong ViewModel
+                // Khi nhấn 1 lần (onExpand), gọi hàm trong ViewModel để cập nhật trạng thái mở rộng.
                 onExpand = { viewModel.onTaskCardExpanded(displayInfo.task.id) },
-
-                // 4. Khi người dùng nhấn giữ/đúp (onEdit), gọi lambda onTaskClick để điều hướng
+                // Khi nhấn giữ/đúp (onEdit), gọi lambda onTaskClick để điều hướng sang màn hình chỉnh sửa.
                 onEdit = { onTaskClick(displayInfo.task) }
             )
         }
     }
 }
 
+//endregion
+
+
+//region 2. DANH SÁCH CÔNG VIỆC DẠNG DÒNG THỜI GIAN (TIMELINE LIST VIEW)
+
+/**
+ * Một Composable chuyên dụng để hiển thị danh sách công việc dưới dạng dòng thời gian,
+ * được nhóm theo các tiêu đề (ví dụ: "Hôm nay", "Tuần này").
+ * Composable này tự thực hiện việc chuyển đổi từ `Task` sang `TaskDisplayInfo` bên trong.
+ *
+ * @param timelineItems Danh sách các item (Header hoặc TaskItem) cho dòng thời gian.
+ * @param viewModel ViewModel chung để xử lý các hành động.
+ * @param onTaskClick Callback được gọi khi người dùng muốn chỉnh sửa một công việc.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TimelineTaskListView(
@@ -77,12 +98,13 @@ fun TimelineTaskListView(
 ) {
     val expandedTaskId by viewModel.expandedTaskId.collectAsState()
 
-    // <<< THÊM CÁC BIẾN MÀU VÀ ICON VÀO ĐÂY
+    // Định nghĩa các tài nguyên (màu sắc, icon) cần thiết để chuyển đổi Task -> TaskDisplayInfo.
     val warningColor = MaterialTheme.colorScheme.tertiary
     val errorColor = MaterialTheme.colorScheme.error
     val starIcon = Icons.Filled.Star
     val fireIcon = Icons.Filled.LocalFireDepartment
 
+    // Hiển thị một thông báo nếu danh sách rỗng.
     if (timelineItems.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
@@ -95,27 +117,31 @@ fun TimelineTaskListView(
     }
 
     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+        // Duyệt qua danh sách timelineItems để hiển thị Header hoặc TaskItem.
         timelineItems.forEach { item ->
             when (item) {
+                // Trường hợp item là một tiêu đề (Header).
                 is TimelineItem.Header -> {
+                    // stickyHeader giữ cho tiêu đề ghim ở đầu màn hình khi cuộn qua.
                     stickyHeader {
+                        // Logic để xác định màu nền và màu chữ động cho tiêu đề.
                         val headerBackgroundColor = if (item.title == "Chưa hoàn thành") {
-                            MaterialTheme.colorScheme.errorContainer // Màu nền cảnh báo
+                            MaterialTheme.colorScheme.errorContainer
                         } else {
-                            MaterialTheme.colorScheme.surfaceVariant // Màu nền mặc định
+                            MaterialTheme.colorScheme.surfaceVariant
                         }
                         val headerTextColor = if (item.title == "Chưa hoàn thành") {
-                            MaterialTheme.colorScheme.onErrorContainer // Màu chữ tương phản
+                            MaterialTheme.colorScheme.onErrorContainer
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant // Màu chữ mặc định
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         }
 
-                        Column(modifier = Modifier.background(headerBackgroundColor)) { // <<< SỬ DỤNG MÀU NỀN ĐỘNG
+                        Column(modifier = Modifier.background(headerBackgroundColor)) {
                             Text(
                                 text = item.title,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = headerTextColor, // <<< SỬ DỤNG MÀU CHỮ ĐỘNG
+                                color = headerTextColor,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -124,15 +150,17 @@ fun TimelineTaskListView(
                     }
                 }
 
+                // Trường hợp item là một công việc (TaskItem).
                 is TimelineItem.TaskItem -> {
                     item(key = "task_${item.task.id}") {
+                        // Chuyển đổi Task thành TaskDisplayInfo ngay tại đây.
                         val displayInfo = item.task.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon)
                         Spacer(Modifier.height(4.dp))
                         SwipeableTask(
                             displayInfo = displayInfo,
                             isExpanded = item.task.id == expandedTaskId,
                             onSwipeToComplete = { viewModel.markTaskAsDone(it) },
-                            onSwipeToDelete = { viewModel.deleteTask(it) },
+                            onSwipeToDelete = { viewModel.deleteTask(it) }, // Lưu ý: có thể muốn dùng deleteTaskWithUndo ở đây
                             onExpand = { viewModel.onTaskCardExpanded(item.task.id) },
                             onEdit = { onTaskClick(item.task) }
                         )
@@ -142,3 +170,5 @@ fun TimelineTaskListView(
         }
     }
 }
+
+//endregion

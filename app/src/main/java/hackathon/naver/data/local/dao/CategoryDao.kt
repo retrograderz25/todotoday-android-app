@@ -10,9 +10,17 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface CategoryDao {
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE) // Bỏ qua nếu tên đã tồn tại
+    /**
+     * Chèn một danh mục mới vào cơ sở dữ liệu. Nếu danh mục đã tồn tại, thao tác sẽ được bỏ qua.
+     * @param category Đối tượng danh mục cần chèn.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCategory(category: Category)
 
+    /**
+     * Truy xuất tất cả các danh mục từ cơ sở dữ liệu, được sắp xếp theo thứ tự alphabet của tên.
+     * @return Một Flow chứa danh sách các đối tượng Category.
+     */
     @Query("SELECT * FROM categories ORDER BY name ASC")
     fun getAllCategories(): Flow<List<Category>>
 }

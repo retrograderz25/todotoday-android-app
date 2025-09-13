@@ -3,6 +3,7 @@
 package hackathon.naver.features.add_edit_task
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,6 +13,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,25 +24,20 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import hackathon.naver.ui.theme.PrimaryBlue
 import hackathon.naver.util.DateFormatter
 import java.util.Calendar
-import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Surface
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 
+//region 1. COMPOSABLE MÀN HÌNH CHÍNH (MAIN SCREEN COMPOSABLE)
 
+/**
+ * Composable chính cho màn hình Thêm mới hoặc Chỉnh sửa một công việc.
+ *
+ * @param viewModel ViewModel cung cấp trạng thái (UiState) và xử lý các hành động của người dùng.
+ * @param onNavigateUp Callback để điều hướng quay lại màn hình trước đó.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditTaskScreen(
@@ -49,23 +47,27 @@ fun AddEditTaskScreen(
     val uiState by viewModel.uiState.collectAsState()
     val focusRequester = remember { FocusRequester() }
 
-    // Tự động focus và mở bàn phím khi vào màn hình "Thêm mới"
+    // --- XỬ LÝ CÁC HIỆU ỨNG PHỤ (SIDE-EFFECTS) ---
+
+    // Tự động focus vào trường tiêu đề khi vào màn hình "Thêm mới".
     LaunchedEffect(uiState.isNewTask) {
         if (uiState.isNewTask) {
             focusRequester.requestFocus()
         }
     }
 
-    // Tự động quay về khi lưu hoặc xóa thành công
+    // Tự động điều hướng quay lại khi lưu hoặc xóa thành công.
     LaunchedEffect(uiState.isTaskSaved, uiState.isTaskDeleted) {
         if (uiState.isTaskSaved || uiState.isTaskDeleted) {
             onNavigateUp()
         }
     }
 
-    // --- QUẢN LÝ CÁC DIALOG ---
+    // --- QUẢN LÝ VIỆC HIỂN THỊ CÁC DIALOG ---
     HandleDialogs(viewModel = viewModel, uiState = uiState)
 
+
+    // --- BỐ CỤC GIAO DIỆN CHÍNH (UI LAYOUT) ---
     Scaffold(
         topBar = {
             TopAppBar(
@@ -80,18 +82,17 @@ fun AddEditTaskScreen(
                     }
                 },
                 actions = {
+                    // Nút Lưu
                     TextButton(
                         onClick = viewModel::saveTask,
                         enabled = uiState.isSaveButtonEnabled
                     ) {
                         Text(
                             text = "LƯU",
-                            color = if (uiState.isSaveButtonEnabled) Color.White else Color.White.copy(
-                                alpha = 0.5f
-                            )
+                            color = if (uiState.isSaveButtonEnabled) Color.White else Color.White.copy(alpha = 0.5f)
                         )
                     }
-                    // Chỉ hiển thị nút Xóa ở chế độ Edit
+                    // Nút Xóa (chỉ hiển thị ở chế độ chỉnh sửa)
                     if (!uiState.isNewTask) {
                         IconButton(onClick = { viewModel.showDeleteConfirmDialog(true) }) {
                             Icon(Icons.Default.Delete, "Delete Task", tint = Color.White)
@@ -100,7 +101,6 @@ fun AddEditTaskScreen(
                 }
             )
         },
-//
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -109,9 +109,9 @@ fun AddEditTaskScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Spacer(modifier = Modifier.height(0.dp)) // Spacer đầu tiên để padding top có hiệu lực
+            Spacer(modifier = Modifier.height(0.dp)) // Đảm bảo padding top từ Scaffold được áp dụng
 
-            // Tiêu đề
+            // Trường nhập Tiêu đề
             OutlinedTextField(
                 value = uiState.title,
                 onValueChange = viewModel::onTitleChange,
@@ -123,23 +123,21 @@ fun AddEditTaskScreen(
                 isError = uiState.title.isBlank()
             )
 
-            // Deadline
+            // Trường chọn Deadline
             DeadlineSelector(
                 deadline = uiState.deadline,
                 onClick = { viewModel.showDatePicker(true) }
             )
 
-            // --- HIỂN THỊ CÓ ĐIỀU KIỆN ---
-// Chỉ hiển thị phần cài đặt thông báo khi đã có deadline
-            if (uiState.deadline != 0L) { // Giả sử deadline mặc định là 0 hoặc một giá trị hợp lệ
-                // Thông báo trước
+            // Phần cài đặt thông báo (chỉ hiện khi đã chọn deadline)
+            if (uiState.deadline != 0L) {
                 ReminderSelector(
                     selectedMinutes = uiState.reminderMinutes,
                     options = viewModel.reminderOptions,
                     onReminderSelected = viewModel::onReminderChange
                 )
 
-                // Dòng chữ xác nhận
+                // Dòng chữ xác nhận thời gian thông báo
                 if (uiState.reminderConfirmationText.isNotBlank()) {
                     Row(
                         modifier = Modifier.padding(top = 8.dp),
@@ -161,20 +159,20 @@ fun AddEditTaskScreen(
                 }
             }
 
-            // Phân loại
+            // Trường chọn Phân loại
             CategorySelector(
                 selectedCategory = uiState.category,
                 availableCategories = uiState.availableCategories,
                 onCategorySelected = viewModel::onCategoryChange
             )
 
-            // Độ quan trọng
+            // Công tắc bật/tắt Độ quan trọng
             ImpactSwitch(
                 isHighImpact = uiState.isHighImpact,
                 onCheckedChange = viewModel::onHighImpactChange
             )
 
-            // Thời gian dự kiến
+            // Trường nhập Thời gian dự kiến
             OutlinedTextField(
                 value = uiState.estimatedTime,
                 onValueChange = viewModel::onEstimatedTimeChange,
@@ -184,7 +182,7 @@ fun AddEditTaskScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
 
-            // Mô tả
+            // Trường nhập Mô tả
             OutlinedTextField(
                 value = uiState.description,
                 onValueChange = viewModel::onDescriptionChange,
@@ -193,14 +191,15 @@ fun AddEditTaskScreen(
                     .fillMaxWidth()
                     .height(120.dp)
             )
-
-
         }
     }
 }
+//endregion
 
-// --- CÁC COMPOSABLE PHỤ CHO SẠCH SẼ ---
 
+//region 2. CÁC COMPOSABLE CON (CHILD COMPOSABLES)
+
+/** Composable hiển thị và cho phép chọn Deadline. */
 @Composable
 private fun DeadlineSelector(deadline: Long, onClick: () -> Unit) {
     Column {
@@ -217,136 +216,9 @@ private fun DeadlineSelector(deadline: Long, onClick: () -> Unit) {
             Text(DateFormatter.formatDeadlineForDisplay(deadline))
         }
     }
-
 }
 
-
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CategorySelector(
-    selectedCategory: String,
-    availableCategories: List<String>,
-    onCategorySelected: (String) -> Unit
-) {
-//    val categories = listOf("Học tập", "Dự án nhóm", "Việc làm thêm", "Cá nhân")
-    var expanded by remember { mutableStateOf(false) }
-
-    Column {
-        Text("Phân loại", style = MaterialTheme.typography.labelLarge)
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = !expanded }
-        ) {
-            OutlinedTextField(
-                value = selectedCategory,
-                onValueChange = {},
-                readOnly = true,
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .menuAnchor()
-            )
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                availableCategories.forEach { category ->
-                    DropdownMenuItem(
-                        text = { Text(category) },
-                        onClick = {
-                            onCategorySelected(category)
-                            expanded = false
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ImpactSwitch(isHighImpact: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text("Quan trọng (ảnh hưởng lớn)", style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = isHighImpact, onCheckedChange = onCheckedChange)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun HandleDialogs(viewModel: AddEditTaskViewModel, uiState: AddEditTaskUiState) {
-    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = uiState.deadline)
-    val timePickerState = rememberTimePickerState(
-        initialHour = Calendar.getInstance().apply { timeInMillis = uiState.deadline }
-            .get(Calendar.HOUR_OF_DAY),
-        initialMinute = Calendar.getInstance().apply { timeInMillis = uiState.deadline }
-            .get(Calendar.MINUTE)
-    )
-
-    if (uiState.showDatePicker) {
-        DatePickerDialog(
-            onDismissRequest = { viewModel.showDatePicker(false) },
-            confirmButton = {
-                TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let {
-                        viewModel.onDeadlineDateSelected(it)
-                    }
-                }) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.showDatePicker(false) }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
-
-    if (uiState.showTimePicker) {
-        TimePickerDialog(
-            onDismissRequest = { viewModel.onDeadlineTimeSelected(timePickerState.hour, timePickerState.minute) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.onDeadlineTimeSelected(timePickerState.hour, timePickerState.minute)
-                    }
-                ) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.onDeadlineTimeSelected(timePickerState.hour, timePickerState.minute)
-                    }
-                ) { Text("Hủy") }
-            }
-        ) {
-            // Đặt TimePicker làm nội dung cho dialog
-            TimePicker(state = timePickerState)
-        }
-    }
-
-    if (uiState.showDeleteConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { viewModel.showDeleteConfirmDialog(false) },
-            title = { Text("Xác nhận Xóa") },
-            text = { Text("Bạn có chắc muốn xóa nhiệm vụ này không?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.deleteTask()
-                    viewModel.showDeleteConfirmDialog(false)
-                }) { Text("Xóa") }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.showDeleteConfirmDialog(false) }) { Text("Hủy") }
-            }
-        )
-    }
-}
-
+/** Composable hiển thị và cho phép chọn thời gian thông báo trước. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReminderSelector(
@@ -356,7 +228,6 @@ private fun ReminderSelector(
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
-    // Tìm text hiển thị tương ứng với số phút đã chọn
     val selectedText = options.entries.find { it.value == selectedMinutes }?.key ?: "Không thông báo"
 
     Column(modifier = modifier) {
@@ -370,9 +241,7 @@ private fun ReminderSelector(
                 onValueChange = {},
                 readOnly = true,
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .menuAnchor()
+                modifier = Modifier.fillMaxWidth().menuAnchor()
             )
             ExposedDropdownMenu(
                 expanded = expanded,
@@ -392,15 +261,140 @@ private fun ReminderSelector(
     }
 }
 
+/** Composable hiển thị và cho phép chọn Phân loại (Category). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CategorySelector(
+    selectedCategory: String,
+    availableCategories: List<String>,
+    onCategorySelected: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Column {
+        Text("Phân loại", style = MaterialTheme.typography.labelLarge)
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = !expanded }
+        ) {
+            OutlinedTextField(
+                value = selectedCategory,
+                onValueChange = {},
+                readOnly = true,
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier = Modifier.fillMaxWidth().menuAnchor()
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                availableCategories.forEach { category ->
+                    DropdownMenuItem(
+                        text = { Text(category) },
+                        onClick = {
+                            onCategorySelected(category)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Composable hiển thị công tắc bật/tắt mức độ quan trọng (High Impact). */
+@Composable
+private fun ImpactSwitch(isHighImpact: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text("Quan trọng (ảnh hưởng lớn)", style = MaterialTheme.typography.bodyLarge)
+        Switch(checked = isHighImpact, onCheckedChange = onCheckedChange)
+    }
+}
+
+//endregion
+
+
+//region 3. LOGIC XỬ LÝ DIALOG (DIALOG HANDLING LOGIC)
 
 /**
- * Một TimePickerDialog tùy chỉnh sử dụng các component của Material 3.
- *
- * @param title Tiêu đề của dialog.
- * @param onDismissRequest Callback được gọi khi người dùng muốn đóng dialog (ví dụ: nhấn ra ngoài).
- * @param confirmButton Composable cho nút xác nhận.
- * @param dismissButton Composable cho nút hủy (tùy chọn).
- * @param content Composable chứa TimePicker.
+ * Một Composable quản lý việc hiển thị các dialog khác nhau trên màn hình
+ * (DatePicker, TimePicker, AlertDialog).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HandleDialogs(viewModel: AddEditTaskViewModel, uiState: AddEditTaskUiState) {
+    // --- State cho Date & Time Pickers ---
+    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = uiState.deadline)
+    val timePickerState = rememberTimePickerState(
+        initialHour = Calendar.getInstance().apply { timeInMillis = uiState.deadline }.get(Calendar.HOUR_OF_DAY),
+        initialMinute = Calendar.getInstance().apply { timeInMillis = uiState.deadline }.get(Calendar.MINUTE)
+    )
+
+    // --- Hiển thị DatePickerDialog ---
+    if (uiState.showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { viewModel.showDatePicker(false) },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let {
+                        viewModel.onDeadlineDateSelected(it)
+                    }
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.showDatePicker(false) }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    // --- Hiển thị TimePickerDialog ---
+    if (uiState.showTimePicker) {
+        TimePickerDialog(
+            onDismissRequest = { viewModel.onDeadlineTimeSelected(timePickerState.hour, timePickerState.minute) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.onDeadlineTimeSelected(timePickerState.hour, timePickerState.minute)
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    // Khi hủy, vẫn đóng dialog nhưng không cập nhật thời gian
+                    viewModel.showTimePicker(false)
+                }) { Text("Hủy") }
+            }
+        ) {
+            TimePicker(state = timePickerState)
+        }
+    }
+
+    // --- Hiển thị Dialog xác nhận xóa ---
+    if (uiState.showDeleteConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.showDeleteConfirmDialog(false) },
+            title = { Text("Xác nhận Xóa") },
+            text = { Text("Bạn có chắc muốn xóa nhiệm vụ này không?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteTask()
+                    // Việc đóng dialog sẽ được xử lý bởi `isTaskDeleted` effect.
+                }) { Text("Xóa") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.showDeleteConfirmDialog(false) }) { Text("Hủy") }
+            }
+        )
+    }
+}
+
+/**
+ * Một TimePickerDialog tùy chỉnh sử dụng các component của Material 3,
+ * được thiết kế để bao bọc TimePicker.
  */
 @Composable
 fun TimePickerDialog(
@@ -412,16 +406,14 @@ fun TimePickerDialog(
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false // Cho phép chúng ta tùy chỉnh chiều rộng
-        ),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             tonalElevation = 6.dp,
             modifier = Modifier
-                .width(IntrinsicSize.Min) // Chiều rộng tự động co lại theo nội dung
-                .height(IntrinsicSize.Min) // Chiều cao tự động co lại theo nội dung
+                .width(IntrinsicSize.Min)
+                .height(IntrinsicSize.Min)
                 .background(
                     shape = MaterialTheme.shapes.extraLarge,
                     color = MaterialTheme.colorScheme.surface
@@ -431,21 +423,14 @@ fun TimePickerDialog(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Tiêu đề
                 Text(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
                     text = title,
                     style = MaterialTheme.typography.labelMedium
                 )
-                // Nội dung (TimePicker)
-                content()
-                // Các nút hành động
+                content() // Hiển thị TimePicker ở đây
                 Row(
-                    modifier = Modifier
-                        .height(40.dp)
-                        .fillMaxWidth()
+                    modifier = Modifier.height(40.dp).fillMaxWidth()
                 ) {
                     Spacer(modifier = Modifier.weight(1f))
                     dismissButton?.invoke()
@@ -455,3 +440,5 @@ fun TimePickerDialog(
         }
     }
 }
+
+//endregion

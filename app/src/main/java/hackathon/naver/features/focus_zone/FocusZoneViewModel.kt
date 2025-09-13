@@ -1,7 +1,9 @@
-// Vị trí: features/focus_zone/FocusZoneViewModel.kt
-
 package hackathon.naver.features.focus_zone
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import hackathon.naver.data.local.entity.Category
@@ -11,11 +13,21 @@ import hackathon.naver.features.shared.TaskDisplayInfo
 import hackathon.naver.features.shared.toDisplayInfo
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.ui.graphics.Color
 
+//region 1. UI STATE & HELPER CLASSES
+
+/**
+ * Lớp dữ liệu (data class) đại diện cho toàn bộ trạng thái của màn hình Focus Zone.
+ *
+ * @param inboxTasks Danh sách các công việc ở trạng thái INBOX để hiển thị.
+ * @param focusTasks Danh sách các công việc thuộc Focus Zone để hiển thị.
+ * @param isShowingInbox `true` nếu người dùng đang xem danh sách INBOX, `false` nếu đang xem Focus Zone.
+ * @param categories Danh sách tất cả các phân loại có sẵn để lọc.
+ * @param selectedCategory Phân loại hiện tại đang được chọn để lọc.
+ * @param showAddCategoryDialog `true` nếu dialog thêm phân loại mới đang hiển thị.
+ * @param newCategoryName Tên của phân loại mới đang được nhập trong dialog.
+ * @param newCategoryError Thông báo lỗi cho việc nhập tên phân loại mới (nếu có).
+ */
 data class FocusZoneUiState(
     val inboxTasks: List<TaskDisplayInfo> = emptyList(),
     val focusTasks: List<TaskDisplayInfo> = emptyList(),
@@ -27,54 +39,70 @@ data class FocusZoneUiState(
     val newCategoryError: String? = null
 )
 
+/** Lớp dữ liệu riêng để quản lý trạng thái của dialog thêm phân loại. */
+private data class DialogState(
+    val showDialog: Boolean = false,
+    val categoryName: String = "",
+    val error: String? = null
+)
+
+//endregion
+
+
 class FocusZoneViewModel(private val repository: TaskRepository) : ViewModel() {
 
-    // --- State cho các luồng dữ liệu gốc ---
+    //region 2. STATE FLOWS - NGUỒN DỮ LIỆU ĐẦU VÀO
+
+    /** State: Lưu trữ phân loại đang được người dùng chọn. */
     private val _selectedCategory = MutableStateFlow("Tất cả")
+
+    /** State: Lấy và lưu trữ danh sách tên của tất cả các phân loại từ repository. */
     private val _allCategories: StateFlow<List<String>> = repository.allCategories
         .map { cats -> cats.map { it.name } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // --- State cho trạng thái của Dialog ---
+    /** State: Quản lý trạng thái của dialog thêm phân loại (hiển thị, tên, lỗi). */
     private val _dialogState = MutableStateFlow(DialogState())
 
+    /** State: Quản lý việc người dùng đang muốn xem danh sách INBOX hay Focus Zone. */
     private val _isShowingInbox = MutableStateFlow(false)
 
-    // --- Luồng dữ liệu cuối cùng cho UI ---
+    //endregion
+
+
+    //region 3. UI STATE - KẾT HỢP CÁC FLOW ĐỂ TẠO TRẠNG THÁI CUỐI CÙNG
+
+    /**
+     * [PUBLIC] StateFlow chính cho UI.
+     * Sử dụng `combine` để lắng nghe sự thay đổi từ tất cả các nguồn dữ liệu đầu vào
+     * (`allTasks`, `_selectedCategory`, `_allCategories`, etc.) và tính toán lại
+     * `FocusZoneUiState` một cách tự động.
+     */
     val uiState: StateFlow<FocusZoneUiState> =
         combine(
-            repository.allTasks, // Lấy tasks gốc
+            repository.allTasks,
             _selectedCategory,
             _allCategories,
             _dialogState,
             _isShowingInbox
         ) { allTasks, selectedCategory, categories, dialogState, isShowingInbox ->
 
-            // Lọc ra các task cho Focus Zone
-//            val focusZoneTasks = filterFocusZoneTasks(allTasks)
-//
-//            // Lọc tiếp theo category đã chọn
-//            val filteredTasks = filterTasksByCategory(focusZoneTasks, selectedCategory)
-//
-//            // Chuyển đổi sang DisplayInfo
-//            val displayInfos = convertToDisplayInfo(filteredTasks)
-
-            // <<< LOGIC MỚI: Tách task thành 2 nhóm INBOX và TODO
+            // Bước 1: Phân tách toàn bộ công việc thành hai nhóm: INBOX và TODO.
             val inboxTasks = allTasks.filter { it.status == "INBOX" }
             val todoTasks = allTasks.filter { it.status == "TODO" }
 
-            // Lọc ra các task cho Focus Zone từ danh sách TODO
+            // Bước 2: Từ nhóm TODO, lọc ra những công việc thuộc Focus Zone.
             val focusZoneTodoTasks = filterFocusZoneTasks(todoTasks)
 
-            // Lọc tiếp theo category đã chọn
+            // Bước 3: Áp dụng bộ lọc theo phân loại cho cả hai danh sách.
             val filteredInbox = filterTasksByCategory(inboxTasks, selectedCategory)
             val filteredFocus = filterTasksByCategory(focusZoneTodoTasks, selectedCategory)
 
-            // Chuyển đổi sang DisplayInfo
+            // Bước 4: Chuyển đổi các đối tượng Task thành TaskDisplayInfo để sẵn sàng hiển thị.
             val inboxDisplayInfos = convertToDisplayInfo(filteredInbox)
             val focusDisplayInfos = convertToDisplayInfo(filteredFocus)
 
-            // Tạo state cuối cùng
+            // Bước 5: Tạo đối tượng UiState cuối cùng và trả về.
             FocusZoneUiState(
                 inboxTasks = inboxDisplayInfos,
                 focusTasks = focusDisplayInfos,
@@ -87,7 +115,54 @@ class FocusZoneViewModel(private val repository: TaskRepository) : ViewModel() {
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), FocusZoneUiState())
 
-    // --- Các hàm private để xử lý logic ---
+    //endregion
+
+
+    //region 4. USER ACTIONS - CÁC HÀM CÔNG KHAI MÀ UI SẼ GỌI
+
+    /** Được gọi khi người dùng chọn một phân loại khác từ dropdown. */
+    fun selectCategory(category: String) {
+        _selectedCategory.value = category
+    }
+
+    /** Được gọi khi người dùng đang nhập tên cho phân loại mới. */
+    fun onNewCategoryNameChange(name: String) {
+        // Kiểm tra xem tên phân loại đã tồn tại hay chưa để hiển thị lỗi.
+        val error = if (name.isNotBlank() && _allCategories.value.any { it.equals(name, ignoreCase = true) }) {
+            "Phân loại này đã tồn tại."
+        } else null
+        _dialogState.update { it.copy(categoryName = name, error = error) }
+    }
+
+    /** Hiển thị hoặc ẩn dialog thêm phân loại mới. */
+    fun showAddCategoryDialog(show: Boolean) {
+        // Reset trạng thái dialog khi mở để đảm bảo không còn dữ liệu cũ.
+        _dialogState.value = DialogState(showDialog = show)
+    }
+
+    /** Lưu phân loại mới vào cơ sở dữ liệu. */
+    fun saveNewCategory() {
+        val newName = _dialogState.value.categoryName.trim()
+        // Chỉ lưu khi tên không rỗng và không có lỗi.
+        if (newName.isBlank() || _dialogState.value.error != null) return
+
+        viewModelScope.launch {
+            repository.insertCategory(Category(name = newName))
+            showAddCategoryDialog(false) // Tự động đóng dialog sau khi lưu thành công.
+        }
+    }
+
+    /** Chuyển đổi giữa chế độ xem INBOX và Focus Zone. */
+    fun toggleInboxView(showInbox: Boolean) {
+        _isShowingInbox.value = showInbox
+    }
+
+    //endregion
+
+
+    //region 5. PRIVATE HELPERS - CÁC HÀM HỖ TRỢ LOGIC
+
+    /** Lọc ra danh sách các công việc thuộc Focus Zone. */
     private fun filterFocusZoneTasks(tasks: List<Task>): List<Task> {
         val fortyEightHoursInMillis = 48 * 60 * 60 * 1000L
         val currentTime = System.currentTimeMillis()
@@ -96,11 +171,15 @@ class FocusZoneViewModel(private val repository: TaskRepository) : ViewModel() {
         }.sortedBy { it.deadline }
     }
 
+    /** Lọc danh sách công việc theo một phân loại cụ thể. */
     private fun filterTasksByCategory(tasks: List<Task>, category: String): List<Task> {
         return if (category == "Tất cả") tasks else tasks.filter { it.category == category }
     }
 
+    /** Chuyển đổi một danh sách Task thành danh sách TaskDisplayInfo. */
     private fun convertToDisplayInfo(tasks: List<Task>): List<TaskDisplayInfo> {
+        // Ghi chú: Màu sắc và icon đang được hard-code ở đây.
+        // Cân nhắc đưa chúng ra theme hoặc một nơi quản lý tập trung nếu cần.
         return tasks.map { task ->
             task.toDisplayInfo(
                 warningColor = Color(0xFFFFC107),
@@ -110,41 +189,5 @@ class FocusZoneViewModel(private val repository: TaskRepository) : ViewModel() {
             )
         }
     }
-
-    // --- Các hàm public để UI gọi ---
-    fun selectCategory(category: String) {
-        _selectedCategory.value = category
-    }
-
-    fun onNewCategoryNameChange(name: String) {
-        val error = if (name.isNotBlank() && _allCategories.value.any { it.equals(name, ignoreCase = true) }) {
-            "Phân loại này đã tồn tại."
-        } else null
-        _dialogState.update { it.copy(categoryName = name, error = error) }
-    }
-
-    fun showAddCategoryDialog(show: Boolean) {
-        _dialogState.value = DialogState(showDialog = show)
-    }
-
-    fun saveNewCategory() {
-        val newName = _dialogState.value.categoryName.trim()
-        if (newName.isBlank() || _dialogState.value.error != null) return
-
-        viewModelScope.launch {
-            repository.insertCategory(Category(name = newName))
-            showAddCategoryDialog(false)
-        }
-    }
-
-    fun toggleInboxView(showInbox: Boolean) {
-        _isShowingInbox.value = showInbox
-    }
+    //endregion
 }
-
-// Data class riêng để quản lý trạng thái của dialog cho gọn gàng
-private data class DialogState(
-    val showDialog: Boolean = false,
-    val categoryName: String = "",
-    val error: String? = null
-)
