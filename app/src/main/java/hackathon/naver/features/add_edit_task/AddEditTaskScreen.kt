@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.ui.text.font.FontWeight
 import hackathon.naver.ui.theme.AccentYellow
 
 //region 1. COMPOSABLE MÀN HÌNH CHÍNH (MAIN SCREEN COMPOSABLE)
@@ -78,7 +79,20 @@ fun AddEditTaskScreen(
         ReminderSelectionDialog(
             options = viewModel.reminderOptions,
             onDismiss = { viewModel.showReminderDialog(false) },
-            onReminderSelected = viewModel::onReminderChange
+            onReminderSelected = viewModel::onReminderChange,
+            onCustomClick = { viewModel.showCustomReminderDialog(true) }
+        )
+    }
+
+    // <-- THÊM MỚI: Dialog nhập thông báo tùy chỉnh
+    if (uiState.showCustomReminderDialog) {
+        CustomReminderDialog(
+            value = uiState.customReminderValue,
+            unit = uiState.customReminderUnit,
+            onValueChange = viewModel::onCustomReminderValueChange,
+            onUnitChange = viewModel::onCustomReminderUnitChange,
+            onConfirm = viewModel::confirmCustomReminder,
+            onDismiss = { viewModel.showCustomReminderDialog(false) }
         )
     }
 
@@ -364,11 +378,13 @@ private fun PriorityChipGroup(
 }
 
 
+
 @Composable
 private fun ReminderSelectionDialog(
     options: Map<String, Int?>,
     onDismiss: () -> Unit,
-    onReminderSelected: (Int?) -> Unit
+    onReminderSelected: (Int?) -> Unit,
+    onCustomClick: () -> Unit // <-- THÊM MỚI
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -384,12 +400,97 @@ private fun ReminderSelectionDialog(
                             .padding(vertical = 12.dp)
                     )
                 }
+                // <-- THÊM MỚI: Mục "Tùy chỉnh"
+                item {
+                    Text(
+                        text = "Tùy chỉnh...",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onCustomClick)
+                            .padding(vertical = 12.dp),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Hủy") } }
     )
 }
 
+/**
+ * CHỨC NĂNG MỚI: Dialog cho phép người dùng nhập thời gian thông báo tùy chỉnh.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomReminderDialog(
+    value: String,
+    unit: ReminderUnit,
+    onValueChange: (String) -> Unit,
+    onUnitChange: (ReminderUnit) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Thông báo tùy chỉnh") },
+        text = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Trường nhập số
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    modifier = Modifier.width(80.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+
+                // Dropdown chọn đơn vị
+                var expanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = expanded,
+                    onExpandedChange = { expanded = !expanded },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    OutlinedTextField(
+                        value = unit.name,
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                        modifier = Modifier.menuAnchor()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false }
+                    ) {
+                        ReminderUnit.entries.forEach { reminderUnit ->
+                            DropdownMenuItem(
+                                text = { Text(reminderUnit.name) },
+                                onClick = {
+                                    onUnitChange(reminderUnit)
+                                    expanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = value.isNotBlank() && value.toIntOrNull() != null
+            ) {
+                Text("OK")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Hủy") }
+        }
+    )
+}
 
 /** Composable hiển thị công tắc bật/tắt mức độ quan trọng (High Impact). */
 @Composable

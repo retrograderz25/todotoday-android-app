@@ -31,6 +31,8 @@ enum class Priority {
     NORMAL     // Sẽ làm ⭐
 }
 
+enum class ReminderUnit { MINUTE, HOUR, DAY }
+
 //region 1. UI STATE DEFINITION
 
 /**
@@ -58,6 +60,11 @@ data class AddEditTaskUiState(
     val showTimePicker: Boolean = false,
     val showDeleteConfirmDialog: Boolean = false,
     val showReminderDialog: Boolean = false,
+
+    // Các state cho dialog tùy chỉnh
+    val showCustomReminderDialog: Boolean = false,
+    val customReminderValue: String = "10", // Giá trị mặc định khi mở dialog
+    val customReminderUnit: ReminderUnit = ReminderUnit.MINUTE,
 
     // --- Dữ liệu hỗ trợ ---
     val availableCategories: List<String> = emptyList(),
@@ -204,6 +211,42 @@ class AddEditTaskViewModel(
     /** Mở hoặc đóng dialog chọn thông báo. */
     fun showReminderDialog(show: Boolean) {
         _uiState.update { it.copy(showReminderDialog = show) }
+    }
+
+    /** Mở hoặc đóng dialog nhập thông báo tùy chỉnh. */
+    fun showCustomReminderDialog(show: Boolean) {
+        _uiState.update { it.copy(showCustomReminderDialog = show, showReminderDialog = false) } // Đóng dialog cũ khi mở dialog mới
+    }
+
+    /** Cập nhật giá trị số khi người dùng nhập. */
+    fun onCustomReminderValueChange(value: String) {
+        // Chỉ cho phép nhập số
+        if (value.all { it.isDigit() }) {
+            _uiState.update { it.copy(customReminderValue = value) }
+        }
+    }
+
+    /** Cập nhật đơn vị thời gian khi người dùng chọn. */
+    fun onCustomReminderUnitChange(unit: ReminderUnit) {
+        _uiState.update { it.copy(customReminderUnit = unit) }
+    }
+
+    /**
+     * Xác nhận và lưu thông báo tùy chỉnh.
+     * Chuyển đổi giá trị và đơn vị thành tổng số phút.
+     */
+    fun confirmCustomReminder() {
+        val value = _uiState.value.customReminderValue.toIntOrNull() ?: 0
+        val unit = _uiState.value.customReminderUnit
+
+        val totalMinutes = when (unit) {
+            ReminderUnit.MINUTE -> value
+            ReminderUnit.HOUR -> value * 60
+            ReminderUnit.DAY -> value * 60 * 24
+        }
+
+        onReminderChange(totalMinutes) // Gọi hàm cũ để cập nhật state chính
+        showCustomReminderDialog(false) // Đóng dialog
     }
 
     /** Cập nhật lựa chọn thông báo và đóng dialog. */
@@ -368,13 +411,22 @@ class AddEditTaskViewModel(
             return
         }
 
+        // <-- THAY ĐỔI: Hiển thị văn bản thân thiện hơn cho các giá trị lớn
+        val minutes = state.reminderMinutes
+        val confirmationText = when {
+            minutes == 0 -> "Ngay lúc hết hạn"
+            minutes < 60 -> "Trước $minutes phút"
+            minutes < 1440 -> "Trước ${minutes / 60} giờ"
+            else -> "Trước ${minutes / 1440} ngày"
+        }
+
         val deadline = state.deadline
         val reminderMillis = state.reminderMinutes * 60 * 1000L
         val notificationTime = deadline - reminderMillis
 
         val formattedTime = SimpleDateFormat("HH:mm, dd/MM/yyyy", Locale.getDefault()).format(Date(notificationTime))
-        val confirmationText = "Sẽ thông báo lúc $formattedTime."
-        _uiState.update { it.copy(reminderConfirmationText = confirmationText) }
+        val fullText = "$confirmationText (lúc $formattedTime)"
+        _uiState.update { it.copy(reminderConfirmationText = fullText) }
     }
 
     //endregion
