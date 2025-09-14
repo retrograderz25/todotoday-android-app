@@ -25,6 +25,7 @@ import hackathon.naver.data.local.entity.Task
 import hackathon.naver.data.repository.TaskRepository
 import hackathon.naver.features.add_edit_task.AddEditTaskScreen
 import hackathon.naver.features.add_edit_task.AddEditTaskViewModel
+import hackathon.naver.features.add_edit_task.AddEditTaskViewModelFactory
 import hackathon.naver.features.all_tasks.AllTasksViewModel
 import hackathon.naver.features.all_tasks.AllTasksViewModelFactory
 import hackathon.naver.features.main.MainScreen
@@ -53,7 +54,7 @@ fun AppNavigation(
     settingsDataStore: SettingsDataStore
 ) {
     // Khởi tạo các dependency cần thiết ở cấp cao nhất của navigation
-    val context = LocalContext.current.applicationContext
+    val context = LocalContext.current
     val database = AppDatabase.getDatabase(context)
     val repository = TaskRepository(database.taskDao(), database.categoryDao())
     val allTasksViewModel: AllTasksViewModel =
@@ -136,31 +137,20 @@ fun AppNavigation(
                 type = NavType.IntType
             })
         ) { backStackEntry ->
-
+            val taskId = backStackEntry.arguments?.getInt("taskId") ?: -1
             // Khởi tạo ViewModel một cách đơn giản bằng factory tùy chỉnh
             val addEditTaskViewModel: AddEditTaskViewModel = viewModel(
-                factory = object : ViewModelProvider.Factory {
-                    @Suppress("UNCHECKED_CAST")
-                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                        return AddEditTaskViewModel(repository) as T
-                    }
-                }
+                factory = AddEditTaskViewModelFactory(repository, context.applicationContext)
             )
 
-            // Lấy taskId trực tiếp từ argument của route
-            val taskIdFromNav = backStackEntry.arguments?.getInt("taskId") ?: -1
-
-            // Sử dụng LaunchedEffect để gọi hàm loadTaskById chỉ một lần
-            // khi màn hình được tạo hoặc khi taskId thay đổi.
-            LaunchedEffect(key1 = taskIdFromNav) {
-                addEditTaskViewModel.loadTaskById(taskIdFromNav)
+            // Tải dữ liệu task khi màn hình được hiển thị lần đầu
+            LaunchedEffect(key1 = taskId) {
+                addEditTaskViewModel.loadTaskById(taskId)
             }
 
             AddEditTaskScreen(
                 viewModel = addEditTaskViewModel,
-                onNavigateUp = {
-                    navController.navigateUp()
-                }
+                onNavigateUp = { navController.popBackStack() }
             )
         }
 

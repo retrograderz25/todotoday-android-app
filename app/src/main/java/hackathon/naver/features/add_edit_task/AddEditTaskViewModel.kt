@@ -2,6 +2,7 @@
 
 package hackathon.naver.features.add_edit_task
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import hackathon.naver.data.local.entity.Task
@@ -18,6 +19,12 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import hackathon.naver.util.NotificationWorker
+import java.util.concurrent.TimeUnit
 
 enum class Priority {
     IMPORTANT, // Quan trọng 🔥
@@ -61,7 +68,8 @@ data class AddEditTaskUiState(
 
 
 class AddEditTaskViewModel(
-    private val repository: TaskRepository
+    private val repository: TaskRepository,
+    private val applicationContext: Context
 ) : ViewModel() {
 
     //region 2. STATE & INITIALIZATION
@@ -281,6 +289,7 @@ class AddEditTaskViewModel(
                 reminderMinutesBefore = currentState.reminderMinutes
             )
             repository.insert(taskToSave)
+            handleNotificationScheduling(taskToSave)
             _uiState.update { it.copy(isTaskSaved = true) }
         }
     }
@@ -290,9 +299,58 @@ class AddEditTaskViewModel(
             viewModelScope.launch {
                 val taskToDelete = repository.getTaskById(taskId) ?: return@launch
                 repository.delete(taskToDelete)
+                cancelNotification(taskToDelete)
                 _uiState.update { it.copy(isTaskDeleted = true) }
             }
         }
+    }
+
+    // --- CÁC HÀM HỖ TRỢ THÔNG BÁO ---
+
+    private fun handleNotificationScheduling(task: Task) {
+        // Hủy bỏ thông báo cũ trước khi lên lịch mới, để đảm bảo không bị trùng lặp
+        cancelNotification(task)
+
+        // Chỉ lên lịch nếu người dùng đã chọn thời gian thông báo
+        if (task.reminderMinutesBefore != null) {
+            scheduleNotification(task)
+        }
+    }
+
+    private fun scheduleNotification(task: Task) {
+        val workManager = WorkManager.getInstance(applicationContext)
+
+        val reminderMinutes = task.reminderMinutesBefore ?: return
+        val currentTime = System.currentTimeMillis()
+        val notificationTime = task.deadline - TimeUnit.MINUTES.toMillis(reminderMinutes.toLong())
+
+        // Chỉ lên lịch nếu thời gian thông báo là ở tương lai
+        if (notificationTime > currentTime) {
+            val delay = notificationTime - currentTime
+
+            // Dữ liệu cần truyền cho Worker
+            val data = Data.Builder()
+                .putInt(NotificationWorker.KEY_TASK_ID, task.id)
+                .putString(NotificationWorker.KEY_TASK_TITLE, task.title)
+                .putString(NotificationWorker.KEY_TASK_MESSAGE, "Công việc của bạn sắp đến hạn!")
+                .build()
+
+            val workRequest = OneTimeWorkRequestBuilder<NotificationWorker>()
+                .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+                .setInputData(data)
+                .build()
+
+            // Gửi yêu cầu đến WorkManager với một tag duy nhất
+            workManager.enqueueUniqueWork(
+                "notification_${task.id}",
+                ExistingWorkPolicy.REPLACE, // Thay thế công việc cũ nếu có
+                workRequest
+            )
+        }
+    }
+
+    private fun cancelNotification(task: Task) {
+        WorkManager.getInstance(applicationContext).cancelUniqueWork("notification_${task.id}")
     }
 
     //endregion
