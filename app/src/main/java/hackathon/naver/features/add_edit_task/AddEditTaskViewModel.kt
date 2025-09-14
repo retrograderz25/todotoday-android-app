@@ -23,7 +23,9 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import hackathon.naver.data.local.entity.Category
 import hackathon.naver.util.NotificationWorker
+import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
 enum class Priority {
@@ -68,7 +70,11 @@ data class AddEditTaskUiState(
 
     // --- Dữ liệu hỗ trợ ---
     val availableCategories: List<String> = emptyList(),
-    val reminderConfirmationText: String = "" // Dòng chữ xác nhận thời gian thông báo
+    val reminderConfirmationText: String = "", // Dòng chữ xác nhận thời gian thông báo
+
+    val showManageCategoriesDialog: Boolean = false,
+    val newCategoryName: String = "",
+    val newCategoryError: String? = null
 )
 
 //endregion
@@ -120,7 +126,48 @@ class AddEditTaskViewModel(
     }
 
     //endregion
+    // --- Các hàm quản lý Category
+    fun showManageCategoriesDialog(show: Boolean) {
+        _uiState.update { it.copy(
+            showManageCategoriesDialog = show,
+            newCategoryName = "",
+            newCategoryError = null
+        ) }
+    }
 
+    fun onNewCategoryNameChange(name: String) {
+        val error = if (name.isNotBlank() && uiState.value.availableCategories.any { it.equals(name, ignoreCase = true) }) {
+            "Phân loại này đã tồn tại."
+        } else null
+        _uiState.update { it.copy(newCategoryName = name, newCategoryError = error) }
+    }
+
+    fun saveNewCategory() {
+        val newName = _uiState.value.newCategoryName.trim()
+        if (newName.isBlank() || _uiState.value.newCategoryError != null) return
+        viewModelScope.launch {
+            repository.insertCategory(Category(name = newName))
+            _uiState.update { it.copy(newCategoryName = "", newCategoryError = null) }
+        }
+    }
+
+    fun deleteCategory(categoryName: String) {
+        viewModelScope.launch {
+            // Nếu phân loại bị xóa đang được chọn, chuyển về category đầu tiên
+            if (_uiState.value.category == categoryName) {
+                val firstCategory = _uiState.value.availableCategories.firstOrNull { it != categoryName } ?: "Cá nhân"
+                _uiState.update { it.copy(category = firstCategory) }
+            }
+            // Logic xóa và chuyển task (cần repository)
+            val allTasks = repository.allTasks.first()
+            val tasksToUpdate = allTasks.filter { it.category == categoryName }
+            if (uiState.value.availableCategories.none { it == "Cá nhân" }) {
+                repository.insertCategory(Category(name = "Cá nhân"))
+            }
+            repository.updateCategoryForTasks(tasksToUpdate, "Cá nhân")
+            repository.deleteCategory(Category(name = categoryName))
+        }
+    }
 
     //region 3. DATA LOADING
 

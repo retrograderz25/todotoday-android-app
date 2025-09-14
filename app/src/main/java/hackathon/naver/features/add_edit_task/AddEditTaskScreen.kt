@@ -34,8 +34,12 @@ import java.util.Calendar
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.ui.text.font.FontWeight
+import hackathon.naver.ui.components.ManageCategoriesDialog
+import hackathon.naver.ui.components.ManageCategoriesDialogState
 import hackathon.naver.ui.theme.AccentYellow
 
 //region 1. COMPOSABLE MÀN HÌNH CHÍNH (MAIN SCREEN COMPOSABLE)
@@ -95,6 +99,23 @@ fun AddEditTaskScreen(
             onDismiss = { viewModel.showCustomReminderDialog(false) }
         )
     }
+
+    // <-- THÊM MỚI: Xử lý dialog quản lý category
+    if (uiState.showManageCategoriesDialog) {
+        val dialogState = ManageCategoriesDialogState(
+            categories = uiState.availableCategories,
+            newCategoryName = uiState.newCategoryName,
+            newCategoryError = uiState.newCategoryError
+        )
+        ManageCategoriesDialog(
+            state = dialogState,
+            onDismiss = { viewModel.showManageCategoriesDialog(false) },
+            onDeleteCategory = viewModel::deleteCategory,
+            onNewCategoryNameChange = viewModel::onNewCategoryNameChange,
+            onSaveNewCategory = viewModel::saveNewCategory
+        )
+    }
+
 
     // --- BỐ CỤC GIAO DIỆN CHÍNH (UI LAYOUT) ---
     Scaffold(
@@ -160,11 +181,12 @@ fun AddEditTaskScreen(
                 onClick = { viewModel.showDatePicker(true) }
             )
 
-            // <-- THAY ĐỔI: Giao diện chọn Phân loại mới
+            // <-- THAY ĐỔI: Thêm IconButton vào `CategoryChipGroup`
             CategoryChipGroup(
                 selectedCategory = uiState.category,
                 availableCategories = uiState.availableCategories,
-                onCategorySelected = viewModel::onCategoryChange
+                onCategorySelected = viewModel::onCategoryChange,
+                onManageClick = { viewModel.showManageCategoriesDialog(true) } // Mở dialog
             )
 
             // <-- THAY ĐỔI: Giao diện chọn Mức độ quan trọng mới
@@ -307,10 +329,20 @@ private fun CategorySelector(
 private fun CategoryChipGroup(
     selectedCategory: String,
     availableCategories: List<String>,
-    onCategorySelected: (String) -> Unit
+    onCategorySelected: (String) -> Unit,
+    onManageClick: () -> Unit
 ) {
     Column {
-        Text("Phân loại", style = MaterialTheme.typography.labelLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Phân loại", style = MaterialTheme.typography.labelLarge)
+            IconButton(onClick = onManageClick, modifier = Modifier.size(24.dp)) {
+                Icon(Icons.Rounded.Edit, "Quản lý Phân loại")
+            }
+        }
         Spacer(modifier = Modifier.height(4.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(availableCategories) { category ->

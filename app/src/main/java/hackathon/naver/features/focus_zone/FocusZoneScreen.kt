@@ -23,6 +23,8 @@ import hackathon.naver.features.shared.TaskListView
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.lazy.LazyColumn
+import hackathon.naver.ui.components.ManageCategoriesDialog
+import hackathon.naver.ui.components.ManageCategoriesDialogState
 
 //region 1. COMPOSABLE MÀN HÌNH CHÍNH (MAIN SCREEN COMPOSABLE)
 
@@ -47,8 +49,13 @@ fun FocusZoneScreen(
     // --- XỬ LÝ DIALOG ---
     // --- Xử lý Dialog Quản lý Phân loại ---
     if (uiState.showManageCategoriesDialog) {
+        val dialogState = ManageCategoriesDialogState(
+            categories = uiState.categories,
+            newCategoryName = uiState.newCategoryName,
+            newCategoryError = uiState.newCategoryError
+        )
         ManageCategoriesDialog(
-            uiState = uiState,
+            state = dialogState,
             onDismiss = { focusZoneViewModel.showManageCategoriesDialog(false) },
             onDeleteCategory = { category -> focusZoneViewModel.deleteCategory(category) },
             onNewCategoryNameChange = { name -> focusZoneViewModel.onNewCategoryNameChange(name) },
@@ -268,80 +275,3 @@ private fun AddCategoryDialog(
 
 //endregion
 
-/**
- * Dialog để quản lý (thêm và xóa) các phân loại.
- */
-@Composable
-private fun ManageCategoriesDialog(
-    uiState: FocusZoneUiState,
-    onDismiss: () -> Unit,
-    onDeleteCategory: (String) -> Unit,
-    onNewCategoryNameChange: (String) -> Unit,
-    onSaveNewCategory: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Quản lý Phân loại") },
-        text = {
-            Column {
-                // Phần thêm phân loại mới
-                Text("Thêm phân loại mới", style = MaterialTheme.typography.titleSmall)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = uiState.newCategoryName,
-                        onValueChange = onNewCategoryNameChange,
-                        label = { Text("Tên phân loại") },
-                        isError = uiState.newCategoryError != null,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(
-                        onClick = onSaveNewCategory,
-                        enabled = uiState.newCategoryName.isNotBlank() && uiState.newCategoryError == null
-                    ) {
-                        Icon(Icons.Default.Add, "Thêm")
-                    }
-                }
-                if (uiState.newCategoryError != null) {
-                    Text(
-                        text = uiState.newCategoryError,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                Divider(Modifier.padding(vertical = 16.dp))
-
-                // Phần xóa phân loại
-                Text("Các phân loại hiện có", style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(8.dp))
-                // Dùng LazyColumn nếu danh sách có thể dài
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    // Lọc ra các category có thể xóa (không phải "Tất cả")
-                    val deletableCategories = uiState.categories.filter { it != "Tất cả" }
-                    if (deletableCategories.isEmpty()) {
-                        item { Text("Chưa có phân loại nào.", style = MaterialTheme.typography.bodyMedium) }
-                    } else {
-                        items(deletableCategories) { category ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(category, style = MaterialTheme.typography.bodyLarge)
-                                IconButton(onClick = { onDeleteCategory(category) }) {
-                                    Icon(Icons.Default.Delete, "Xóa $category", tint = MaterialTheme.colorScheme.error)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Đóng")
-            }
-        }
-    )
-}
