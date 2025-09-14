@@ -19,6 +19,11 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+enum class Priority {
+    IMPORTANT, // Quan trọng 🔥
+    NORMAL     // Sẽ làm ⭐
+}
+
 //region 1. UI STATE DEFINITION
 
 /**
@@ -32,7 +37,7 @@ data class AddEditTaskUiState(
     val deadline: Long = System.currentTimeMillis(),
     val estimatedTime: String = "", // Lưu dưới dạng String để TextField xử lý
     val category: String = "Học tập",
-    val isHighImpact: Boolean = false,
+    val priority: Priority? = null,
     val reminderMinutes: Int? = null,
 
     // --- Trạng thái của màn hình ---
@@ -45,6 +50,7 @@ data class AddEditTaskUiState(
     val showDatePicker: Boolean = false,
     val showTimePicker: Boolean = false,
     val showDeleteConfirmDialog: Boolean = false,
+    val showReminderDialog: Boolean = false,
 
     // --- Dữ liệu hỗ trợ ---
     val availableCategories: List<String> = emptyList(),
@@ -130,7 +136,7 @@ class AddEditTaskViewModel(
                             deadline = task.deadline,
                             estimatedTime = task.estimatedTime.toString(),
                             category = task.category,
-                            isHighImpact = task.isHighImpact,
+                            priority = if (task.isHighImpact) Priority.IMPORTANT else null,
                             isNewTask = false,
                             isSaveButtonEnabled = task.title.isNotBlank(),
                             reminderMinutes = task.reminderMinutesBefore
@@ -172,15 +178,31 @@ class AddEditTaskViewModel(
         }
     }
 
-    fun onHighImpactChange(isHighImpact: Boolean) {
-        _uiState.update { it.copy(isHighImpact = isHighImpact) }
+    /**
+     * CHỨC NĂNG MỚI: Xử lý sự kiện khi người dùng chọn một mức độ ưu tiên.
+     * @param newPriority Mức độ ưu tiên mới, có thể là null (không chọn).
+     */
+    fun onPriorityChange(newPriority: Priority?) {
+        _uiState.update {
+            // Nếu người dùng nhấn lại vào chip đang được chọn -> bỏ chọn (null)
+            if (it.priority == newPriority) {
+                it.copy(priority = null)
+            } else {
+                it.copy(priority = newPriority)
+            }
+        }
     }
 
+    /** Mở hoặc đóng dialog chọn thông báo. */
+    fun showReminderDialog(show: Boolean) {
+        _uiState.update { it.copy(showReminderDialog = show) }
+    }
+
+    /** Cập nhật lựa chọn thông báo và đóng dialog. */
     fun onReminderChange(minutes: Int?) {
-        _uiState.update { it.copy(reminderMinutes = minutes) }
-        updateReminderConfirmationText()
+        _uiState.update { it.copy(reminderMinutes = minutes, showReminderDialog = false) }
+        updateReminderConfirmationText() // Cập nhật lại text xác nhận
     }
-
     fun onDeadlineDateSelected(dateMillis: Long) {
         val calendar = Calendar.getInstance().apply { timeInMillis = dateMillis }
         val currentDeadline = Calendar.getInstance().apply { timeInMillis = uiState.value.deadline }
@@ -253,7 +275,7 @@ class AddEditTaskViewModel(
                 deadline = currentState.deadline,
                 estimatedTime = currentState.estimatedTime.toIntOrNull() ?: 0,
                 category = currentState.category,
-                isHighImpact = currentState.isHighImpact,
+                isHighImpact = currentState.priority != null,
                 status = status,
                 createdAt = createdAtValue,
                 reminderMinutesBefore = currentState.reminderMinutes

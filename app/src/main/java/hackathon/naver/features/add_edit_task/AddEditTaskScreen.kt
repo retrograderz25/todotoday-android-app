@@ -6,6 +6,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +31,11 @@ import androidx.compose.ui.window.DialogProperties
 import hackathon.naver.ui.theme.PrimaryBlue
 import hackathon.naver.util.DateFormatter
 import java.util.Calendar
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Notifications
+import hackathon.naver.ui.theme.AccentYellow
 
 //region 1. COMPOSABLE MÀN HÌNH CHÍNH (MAIN SCREEN COMPOSABLE)
 
@@ -66,6 +73,14 @@ fun AddEditTaskScreen(
     // --- QUẢN LÝ VIỆC HIỂN THỊ CÁC DIALOG ---
     HandleDialogs(viewModel = viewModel, uiState = uiState)
 
+    // <-- THÊM MỚI: Dialog chọn thông báo
+    if (uiState.showReminderDialog) {
+        ReminderSelectionDialog(
+            options = viewModel.reminderOptions,
+            onDismiss = { viewModel.showReminderDialog(false) },
+            onReminderSelected = viewModel::onReminderChange
+        )
+    }
 
     // --- BỐ CỤC GIAO DIỆN CHÍNH (UI LAYOUT) ---
     Scaffold(
@@ -89,7 +104,9 @@ fun AddEditTaskScreen(
                     ) {
                         Text(
                             text = "LƯU",
-                            color = if (uiState.isSaveButtonEnabled) Color.White else Color.White.copy(alpha = 0.5f)
+                            color = if (uiState.isSaveButtonEnabled) Color.White else Color.White.copy(
+                                alpha = 0.5f
+                            )
                         )
                     }
                     // Nút Xóa (chỉ hiển thị ở chế độ chỉnh sửa)
@@ -107,15 +124,15 @@ fun AddEditTaskScreen(
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp, alignment = Alignment.Top)
         ) {
-            Spacer(modifier = Modifier.height(0.dp)) // Đảm bảo padding top từ Scaffold được áp dụng
+            Spacer(modifier = Modifier.height(4.dp)) // Đảm bảo padding top từ Scaffold được áp dụng
 
             // Trường nhập Tiêu đề
             OutlinedTextField(
                 value = uiState.title,
                 onValueChange = viewModel::onTitleChange,
-                label = { Text("Tiêu đề *") },
+                label = { Text("Tiêu đề (bắt buộc)") },
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
@@ -129,47 +146,24 @@ fun AddEditTaskScreen(
                 onClick = { viewModel.showDatePicker(true) }
             )
 
-            // Phần cài đặt thông báo (chỉ hiện khi đã chọn deadline)
-            if (uiState.deadline != 0L) {
-                ReminderSelector(
-                    selectedMinutes = uiState.reminderMinutes,
-                    options = viewModel.reminderOptions,
-                    onReminderSelected = viewModel::onReminderChange
-                )
-
-                // Dòng chữ xác nhận thời gian thông báo
-                if (uiState.reminderConfirmationText.isNotBlank()) {
-                    Row(
-                        modifier = Modifier.padding(top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.Info,
-                            contentDescription = "Info",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = uiState.reminderConfirmationText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            // Trường chọn Phân loại
-            CategorySelector(
+            // <-- THAY ĐỔI: Giao diện chọn Phân loại mới
+            CategoryChipGroup(
                 selectedCategory = uiState.category,
                 availableCategories = uiState.availableCategories,
                 onCategorySelected = viewModel::onCategoryChange
             )
 
-            // Công tắc bật/tắt Độ quan trọng
-            ImpactSwitch(
-                isHighImpact = uiState.isHighImpact,
-                onCheckedChange = viewModel::onHighImpactChange
+            // <-- THAY ĐỔI: Giao diện chọn Mức độ quan trọng mới
+            PriorityChipGroup(
+                selectedPriority = uiState.priority,
+                onPrioritySelected = viewModel::onPriorityChange
+            )
+
+            // <-- THAY ĐỔI: Giao diện cài đặt Thông báo mới
+            ReminderSelector(
+                reminderMinutes = uiState.reminderMinutes,
+                confirmationText = uiState.reminderConfirmationText,
+                onClick = { viewModel.showReminderDialog(true) }
             )
 
             // Trường nhập Thời gian dự kiến
@@ -191,9 +185,12 @@ fun AddEditTaskScreen(
                     .fillMaxWidth()
                     .height(120.dp)
             )
+
+            Spacer(Modifier.height(320.dp))
         }
     }
 }
+
 //endregion
 
 
@@ -222,40 +219,27 @@ private fun DeadlineSelector(deadline: Long, onClick: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReminderSelector(
-    selectedMinutes: Int?,
-    options: Map<String, Int?>,
-    onReminderSelected: (Int?) -> Unit,
-    modifier: Modifier = Modifier
+    reminderMinutes: Int?,
+    confirmationText: String,
+    onClick: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val selectedText = options.entries.find { it.value == selectedMinutes }?.key ?: "Không thông báo"
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        val isEnabled = reminderMinutes != null
+        val iconColor = if (isEnabled) AccentYellow else MaterialTheme.colorScheme.onSurfaceVariant
 
-    Column(modifier = modifier) {
-        Text("Thông báo trước", style = MaterialTheme.typography.labelLarge)
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = !expanded }
-        ) {
-            OutlinedTextField(
-                value = selectedText,
-                onValueChange = {},
-                readOnly = true,
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                modifier = Modifier.fillMaxWidth().menuAnchor()
-            )
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                options.forEach { (text, minutes) ->
-                    DropdownMenuItem(
-                        text = { Text(text) },
-                        onClick = {
-                            onReminderSelected(minutes)
-                            expanded = false
-                        }
-                    )
-                }
+        Icon(Icons.Default.Notifications, "Reminder", tint = iconColor)
+        Spacer(modifier = Modifier.width(8.dp))
+        Column {
+            Text("Thông báo", style = MaterialTheme.typography.bodyLarge)
+            if (isEnabled) {
+                Text(
+                    text = confirmationText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -282,7 +266,9 @@ private fun CategorySelector(
                 onValueChange = {},
                 readOnly = true,
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                modifier = Modifier.fillMaxWidth().menuAnchor()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .menuAnchor()
             )
             ExposedDropdownMenu(
                 expanded = expanded,
@@ -301,6 +287,109 @@ private fun CategorySelector(
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CategoryChipGroup(
+    selectedCategory: String,
+    availableCategories: List<String>,
+    onCategorySelected: (String) -> Unit
+) {
+    Column {
+        Text("Phân loại", style = MaterialTheme.typography.labelLarge)
+        Spacer(modifier = Modifier.height(4.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(availableCategories) { category ->
+                val isSelected = category == selectedCategory
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { onCategorySelected(category) },
+                    label = { Text(category) },
+                    leadingIcon = if (isSelected) {
+                        { Icon(Icons.Default.Check, "Selected") }
+                    } else null
+                )
+            }
+        }
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PriorityChipGroup(
+    selectedPriority: Priority?,
+    onPrioritySelected: (Priority) -> Unit
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        // Chip Quan trọng
+        FilterChip(
+            selected = selectedPriority == Priority.IMPORTANT,
+            onClick = { onPrioritySelected(Priority.IMPORTANT) },
+            label = {
+                // Sử dụng Row để căn giữa nội dung bên trong chip
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("🔥")
+                    Spacer(Modifier.width(4.dp))
+                    Text("Quan trọng")
+                }
+            },
+            modifier = Modifier.weight(1f)
+        )
+        // Chip Sẽ làm
+        FilterChip(
+            selected = selectedPriority == Priority.NORMAL,
+            onClick = { onPrioritySelected(Priority.NORMAL) },
+            label = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("⭐")
+                    Spacer(Modifier.width(4.dp))
+                    Text("Sẽ làm")
+                }
+            },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+
+@Composable
+private fun ReminderSelectionDialog(
+    options: Map<String, Int?>,
+    onDismiss: () -> Unit,
+    onReminderSelected: (Int?) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Thông báo trước") },
+        text = {
+            LazyColumn {
+                items(options.entries.toList()) { (text, minutes) ->
+                    Text(
+                        text = text,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onReminderSelected(minutes) }
+                            .padding(vertical = 12.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Hủy") } }
+    )
+}
+
 
 /** Composable hiển thị công tắc bật/tắt mức độ quan trọng (High Impact). */
 @Composable
@@ -330,8 +419,10 @@ private fun HandleDialogs(viewModel: AddEditTaskViewModel, uiState: AddEditTaskU
     // --- State cho Date & Time Pickers ---
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = uiState.deadline)
     val timePickerState = rememberTimePickerState(
-        initialHour = Calendar.getInstance().apply { timeInMillis = uiState.deadline }.get(Calendar.HOUR_OF_DAY),
-        initialMinute = Calendar.getInstance().apply { timeInMillis = uiState.deadline }.get(Calendar.MINUTE)
+        initialHour = Calendar.getInstance().apply { timeInMillis = uiState.deadline }
+            .get(Calendar.HOUR_OF_DAY),
+        initialMinute = Calendar.getInstance().apply { timeInMillis = uiState.deadline }
+            .get(Calendar.MINUTE)
     )
 
     // --- Hiển thị DatePickerDialog ---
@@ -356,7 +447,12 @@ private fun HandleDialogs(viewModel: AddEditTaskViewModel, uiState: AddEditTaskU
     // --- Hiển thị TimePickerDialog ---
     if (uiState.showTimePicker) {
         TimePickerDialog(
-            onDismissRequest = { viewModel.onDeadlineTimeSelected(timePickerState.hour, timePickerState.minute) },
+            onDismissRequest = {
+                viewModel.onDeadlineTimeSelected(
+                    timePickerState.hour,
+                    timePickerState.minute
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.onDeadlineTimeSelected(timePickerState.hour, timePickerState.minute)
@@ -424,13 +520,17 @@ fun TimePickerDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 20.dp),
                     text = title,
                     style = MaterialTheme.typography.labelMedium
                 )
                 content() // Hiển thị TimePicker ở đây
                 Row(
-                    modifier = Modifier.height(40.dp).fillMaxWidth()
+                    modifier = Modifier
+                        .height(40.dp)
+                        .fillMaxWidth()
                 ) {
                     Spacer(modifier = Modifier.weight(1f))
                     dismissButton?.invoke()
