@@ -1,3 +1,106 @@
 <resources>
     <string name="app_name">todotoday</string>
+
+    <!-- Màn hình Add/Edit Task -->
+    <string name="add_task_title">Thêm Nhiệm vụ Mới</string>
+    <string name="edit_task_title">Chỉnh sửa Nhiệm vụ</string>
+    <string name="save_button">LƯU</string>
+    <string name="title_label">Tiêu đề (bắt buộc)</string>
+    <string name="estimated_time_label">Thời gian dự kiến (phút)</string>
+    <string name="description_label">Mô tả</string>
+    <string name="deadline_label">Deadline</string>
+    <string name="category_label">Phân loại</string>
+    <string name="reminder_label">Thông báo</string>
+    <string name="priority_important_label">Quan trọng</string>
+    <string name="priority_normal_label">Sẽ làm</string>
+
+    <!-- Dialogs -->
+    <string name="delete_dialog_title">Xác nhận Xóa</string>
+    <string name="delete_dialog_text">Bạn có chắc muốn xóa nhiệm vụ này không?</string>
+    <string name="reminder_dialog_title">Thông báo trước</string>
+    <string name="reminder_dialog_custom">Tùy chỉnh…</string>
+    <string name="custom_reminder_dialog_title">Thông báo tùy chỉnh</string>
+
+    <!-- Actions & Buttons -->
+    <string name="action_delete">Xóa</string>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Hủy</string>
+    <string name="action_close">Đóng</string>
+
+    <!-- Content Descriptions (Dành cho Accessibility) -->
+    <string name="cd_navigate_back">Quay lại</string>
+    <string name="cd_delete_task">Xóa nhiệm vụ</string>
+    <string name="cd_select_deadline">Chọn deadline</string>
+    <string name="cd_reminder_icon">Icon thông báo</string>
+    <string name="cd_manage_categories">Quản lý Phân loại</string>
+    <string name="cd_selected_icon">Icon đã chọn</string>
+    <string name="empty_timeline_message">Tuyệt vời! Mọi việc quan trọng đã được lên kế hoạch.</string>
+    <string name="cd_collapse_group">Thu gọn</string>
+    <string name="cd_expand_group">Mở rộng</string>
+    <string name="tasks_for_date_header">Công việc ngày: %1$s</string>
+    <string name="empty_calendar_day_message">Ngày này không có công việc nào đang chờ.</string>
+
+    <!-- Màn hình Focus Zone -->
+    <string name="inbox_card_title">Hộp thư đến</string>
+    <string name="inbox_card_subtitle">Nơi xử lý các ý tưởng mới</string>
+    <string name="empty_inbox_message">Hộp thư đến trống! Mọi thứ đã được sắp xếp.</string>
+    <string name="empty_focus_zone_message">Tuyệt vời! Không có việc khẩn cấp nào trong mục này.</string>
+    <string name="action_edit">Sửa</string>
+
+    <!-- Màn hình chính & Điều hướng -->
+    <string name="bottom_nav_focus">Focus</string>
+    <string name="bottom_nav_schedule">Lịch trình</string>
+    <string name="bottom_nav_calendar">Lịch</string>
+    <string name="bottom_nav_profile">Cá nhân</string>
+    <string name="profile_screen_title">Cá nhân &amp; Cài đặt</string>
+    <string name="schedule_view_timeline">Lịch trình</string>
+    <string name="schedule_view_all_tasks">Tất cả Nhiệm vụ</string>
+    <string name="snackbar_task_deleted">Đã xóa \'%1$s\'</string>
+    <string name="snackbar_action_undo">HOÀN TÁC</string>
+
+    <!-- Tooltips & Stats Chips -->
+    <string name="stats_chip_remaining_today">Còn lại trong ngày</string>
+    <string name="stats_chip_completed_today">Đã hoàn thành hôm nay</string>
+    <string name="stats_chip_overdue">Quá hạn</string>
+
+    <!-- Content Descriptions (Dành cho Accessibility) -->
+    <string name="cd_show_completed">Hiện việc đã hoàn thành</string>
+    <string name="cd_hide_completed">Ẩn việc đã hoàn thành</string>
+    <string name="cd_search_tasks">Tìm kiếm nhiệm vụ</string>
+    <string name="cd_add_task">Thêm nhiệm vụ mới</string>
+    <string name="cd_toggle_view_mode">Chuyển đổi chế độ xem</string>
+
+    <!-- Màn hình Profile & Cài đặt -->
+    <string name="profile_section_performance">Tổng quan Hiệu suất</string>
+    <string name="profile_stat_procrastination">Hệ số Trì hoãn</string>
+    <string name="profile_stat_completed_week">Hoàn thành tuần này</string>
+    <string name="profile_view_detailed_stats">Xem thống kê chi tiết →</string>
+    <string name="profile_section_settings">Cài đặt Giao diện</string>
+    <string name="profile_setting_theme">Chủ đề</string>
+    <string name="theme_dialog_title">Chọn chủ đề</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối</string>
+    <string name="theme_system">Theo hệ thống</string>
+    <string name="cd_navigate_forward">Điều hướng tới</string>
+
+    <!-- Màn hình Tìm kiếm -->
+    <string name="search_screen_title">Tìm kiếm Nâng cao</string>
+    <string name="search_keyword_label">Tìm theo tiêu đề hoặc mô tả</string>
+    <string name="search_filter_from_date">Từ ngày</string>
+    <string name="search_filter_to_date">Đến ngày</string>
+    <string name="search_clear_filters_button">XÓA BỘ LỌC</string>
+    <string name="search_perform_search_button">TÌM KIẾM</string>
+    <string name="search_no_results_message">Không tìm thấy nhiệm vụ nào phù hợp.</string>
+    <string name="filter_category_all">Tất cả</string>
+    <string name="cd_search_icon">Icon tìm kiếm</string>
+
+    <!-- Màn hình Thống kê -->
+    <string name="stats_screen_title">Thống kê Chi tiết</string>
+    <string name="stats_empty_state_message">Hãy hoàn thành một vài nhiệm vụ để xem thống kê nhé!</string>
+    <string name="stats_procrastination_card_title">HỆ SỐ TRÌ HOÃN CỦA BẠN</string>
+    <string name="stats_procrastination_message_high">Trung bình, bạn cần nhiều thời gian hơn %.1fx so với dự kiến. Hãy thử lên kế hoạch thực tế hơn nhé!</string>
+    <string name="stats_procrastination_message_low">Bạn đang hoàn thành công việc nhanh hơn dự kiến! Rất ấn tượng!</string>
+    <string name="stats_procrastination_message_good">Bạn đang ước tính thời gian rất chính xác. Hãy tiếp tục phát huy!</string>
+    <string name="stats_golden_hour_card_title">GIỜ VÀNG CỦA BẠN</string>
+    <string name="stats_category_card_title">BẠN ĐANG DÀNH THỜI GIAN VÀO ĐÂU?</string>
 </resources>

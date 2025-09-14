@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -29,24 +30,11 @@ import com.patrykandpatrick.vico.core.axis.AxisPosition
 import com.patrykandpatrick.vico.core.axis.formatter.AxisValueFormatter
 import com.patrykandpatrick.vico.core.entry.ChartEntryModelProducer
 import com.patrykandpatrick.vico.core.entry.entryOf
+import hackathon.naver.R
 
-//region 1. HẰNG SỐ & ĐỊNH NGHĨA
-
-/** Danh sách các màu sắc được sử dụng tuần tự cho biểu đồ phân loại. */
-private val categoryColors = listOf(
-    Color(0xFF0D47A1), // PrimaryBlue
-    Color(0xFFFFC107), // AccentYellow
-    Color(0xFF4CAF50), // SuccessGreen
-    Color(0xFFFB8C00), // WarningOrange
-    Color(0xFFD32F2F), // ErrorRed
-    Color(0xFF5E35B1), // Deep Purple
-    Color(0xFF00897B), // Teal
-)
-
-//endregion
-
-
-//region 2. COMPOSABLE MÀN HÌNH CHÍNH
+// =================================================================================
+// COMPOSABLE MÀN HÌNH CHÍNH
+// =================================================================================
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,64 +47,72 @@ fun StatsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Thống kê Chi tiết") },
+                title = { Text(stringResource(id = R.string.stats_screen_title)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Quay lại")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(id = R.string.cd_navigate_back))
                     }
                 }
             )
         }
     ) { innerPadding ->
-        // Nếu không có dữ liệu, hiển thị trạng thái rỗng.
         if (!uiState.hasCompletedTasks) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "Hãy hoàn thành một vài nhiệm vụ để xem thống kê nhé!",
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center
-                )
-            }
-            return@Scaffold
-        }
-
-        // Nếu có dữ liệu, hiển thị nội dung thống kê.
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp) // Tăng khoảng cách để thoáng hơn
-        ) {
-            ProcrastinationCard(coefficient = uiState.procrastinationCoefficient)
-            GoldenHourChart(hourCounts = uiState.goldenHourCounts)
-            CategoryChart(categoryCounts = uiState.categoryCounts)
+            EmptyState(modifier = Modifier.padding(innerPadding))
+        } else {
+            StatsContent(
+                modifier = Modifier.padding(innerPadding),
+                uiState = uiState
+            )
         }
     }
 }
 
-//endregion
+// =================================================================================
+// CÁC COMPOSABLE CẤU TRÚC CHÍNH
+// =================================================================================
 
+@Composable
+private fun StatsContent(modifier: Modifier = Modifier, uiState: StatsUiState) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        ProcrastinationCard(coefficient = uiState.procrastinationCoefficient)
+        GoldenHourChart(hourCounts = uiState.goldenHourCounts)
+        CategoryChart(categoryCounts = uiState.categoryCounts)
+    }
+}
 
-//region 3. CÁC COMPOSABLE CON
+@Composable
+private fun EmptyState(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.fillMaxSize().padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = stringResource(id = R.string.stats_empty_state_message),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center
+        )
+    }
+}
 
-/** Thẻ hiển thị "Hệ số Trì hoãn". */
+// =================================================================================
+// CÁC COMPOSABLE CON (UI Components)
+// =================================================================================
+
 @Composable
 private fun ProcrastinationCard(coefficient: Float) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-    ) {
+    Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
         Column(
             modifier = Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("HỆ SỐ TRÌ HOÃN CỦA BẠN", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(id = R.string.stats_procrastination_card_title), style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "%.1fx".format(coefficient),
@@ -124,14 +120,14 @@ private fun ProcrastinationCard(coefficient: Float) {
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.height(8.dp))
-            // Cung cấp thông điệp phù hợp hơn dựa trên giá trị của hệ số
-            val message = when {
-                coefficient > 1.1f -> "Trung bình, bạn cần nhiều thời gian hơn %.1f lần so với dự kiến. Hãy thử lên kế hoạch thực tế hơn nhé!".format(coefficient)
-                coefficient < 0.9f -> "Bạn đang hoàn thành công việc nhanh hơn dự kiến! Rất ấn tượng!"
-                else -> "Bạn đang ước tính thời gian rất chính xác. Hãy tiếp tục phát huy!"
+
+            val messageRes = when {
+                coefficient > 1.1f -> R.string.stats_procrastination_message_high
+                coefficient < 0.9f -> R.string.stats_procrastination_message_low
+                else -> R.string.stats_procrastination_message_good
             }
             Text(
-                text = message,
+                text = stringResource(id = messageRes, coefficient),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center
             )
@@ -139,7 +135,6 @@ private fun ProcrastinationCard(coefficient: Float) {
     }
 }
 
-/** Biểu đồ cột hiển thị số lượng công việc hoàn thành trong các "khung giờ vàng". */
 @Composable
 private fun GoldenHourChart(hourCounts: Map<GoldenHour, Int>) {
     val chartEntryModelProducer = ChartEntryModelProducer(
@@ -148,96 +143,108 @@ private fun GoldenHourChart(hourCounts: Map<GoldenHour, Int>) {
         }
     )
     val bottomAxisValueFormatter = AxisValueFormatter<AxisPosition.Horizontal.Bottom> { value, _ ->
-        GoldenHour.entries[value.toInt()].name
+        GoldenHour.entries.getOrNull(value.toInt())?.name ?: ""
     }
-    val textColor = MaterialTheme.colorScheme.onBackground
+    val textColor = MaterialTheme.colorScheme.onSurface
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("GIỜ VÀNG CỦA BẠN", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(id = R.string.stats_golden_hour_card_title), style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(16.dp))
             Chart(
                 chart = columnChart(),
                 chartModelProducer = chartEntryModelProducer,
-                startAxis = rememberStartAxis(
-                    label = axisLabelComponent(color = textColor)
-                ),
-                bottomAxis = rememberBottomAxis(
-                    valueFormatter = bottomAxisValueFormatter,
-                    label = axisLabelComponent(color = textColor)
-                ),
+                startAxis = rememberStartAxis(label = axisLabelComponent(color = textColor)),
+                bottomAxis = rememberBottomAxis(valueFormatter = bottomAxisValueFormatter, label = axisLabelComponent(color = textColor)),
             )
         }
     }
 }
 
-/** Biểu đồ Donut hiển thị tỷ lệ công việc hoàn thành theo từng phân loại. */
 @Composable
 private fun CategoryChart(categoryCounts: Map<String, Int>) {
+    val categoryColors = listOf(
+        MaterialTheme.colorScheme.primary,
+        MaterialTheme.colorScheme.secondary,
+        MaterialTheme.colorScheme.tertiary,
+        MaterialTheme.colorScheme.error,
+        MaterialTheme.colorScheme.primaryContainer,
+        MaterialTheme.colorScheme.secondaryContainer,
+        MaterialTheme.colorScheme.tertiaryContainer
+    )
+
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("BẠN ĐANG DÀNH THỜI GIAN VÀO ĐÂU?", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(id = R.string.stats_category_card_title), style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(16.dp))
 
             if (categoryCounts.isNotEmpty()) {
                 val totalTasks = categoryCounts.values.sum().toFloat()
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    DonutChart(
                         modifier = Modifier.size(150.dp).weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            var startAngle = -90f
-                            categoryCounts.onEachIndexed { index, entry ->
-                                val sweepAngle = (entry.value / totalTasks) * 360f
-                                val color = categoryColors[index % categoryColors.size]
-                                drawArc(color, startAngle, sweepAngle, false, style = Stroke(40f, cap = StrokeCap.Butt))
-                                startAngle += sweepAngle
-                            }
-                        }
-                        Text(
-                            text = "${totalTasks.toInt()}",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
+                        categoryCounts = categoryCounts,
+                        totalTasks = totalTasks,
+                        colors = categoryColors
+                    )
                     Spacer(modifier = Modifier.width(16.dp))
-
-                    Column(
+                    ChartLegend(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        categoryCounts.onEachIndexed { index, entry ->
-                            LegendItem(
-                                color = categoryColors[index % categoryColors.size],
-                                text = "${entry.key}: ${entry.value}"
-                            )
-                        }
-                    }
+                        categoryCounts = categoryCounts,
+                        colors = categoryColors
+                    )
                 }
             }
         }
     }
 }
 
-/** Một item chú thích (legend) cho biểu đồ, bao gồm một chấm màu và văn bản. */
 @Composable
-private fun LegendItem(color: Color, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier.size(12.dp).background(color, CircleShape)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
+private fun DonutChart(
+    modifier: Modifier = Modifier,
+    categoryCounts: Map<String, Int>,
+    totalTasks: Float,
+    colors: List<Color>
+) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            var startAngle = -90f
+            categoryCounts.onEachIndexed { index, entry ->
+                val sweepAngle = (entry.value / totalTasks) * 360f
+                val color = colors[index % colors.size]
+                drawArc(color, startAngle, sweepAngle, false, style = Stroke(40f, cap = StrokeCap.Butt))
+                startAngle += sweepAngle
+            }
+        }
         Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground
+            text = "${totalTasks.toInt()}",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold
         )
     }
 }
 
-//endregion
+@Composable
+private fun ChartLegend(
+    modifier: Modifier = Modifier,
+    categoryCounts: Map<String, Int>,
+    colors: List<Color>
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        categoryCounts.onEachIndexed { index, entry ->
+            LegendItem(
+                color = colors[index % colors.size],
+                text = "${entry.key}: ${entry.value}"
+            )
+        }
+    }
+}
+
+@Composable
+private fun LegendItem(color: Color, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = Modifier.size(12.dp).background(color, CircleShape))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = text, style = MaterialTheme.typography.bodyMedium)
+    }
+}

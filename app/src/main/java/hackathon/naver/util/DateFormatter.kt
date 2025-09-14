@@ -7,22 +7,23 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Object tiện ích để xử lý việc định dạng ngày tháng.
- * Cung cấp các phương thức để chuyển đổi timestamp (Long) và LocalDate
- * sang chuỗi String có thể đọc được bởi người dùng.
+ * Singleton object cung cấp các hàm tiện ích để xử lý việc định dạng ngày tháng.
+ * Chuyển đổi giữa các định dạng thời gian (Long, LocalDate) sang chuỗi String
+ * mà người dùng có thể đọc được.
  */
 object DateFormatter {
 
-    // Định dạng ngày tháng năm (ví dụ: "Th 5, 13 Thg 9 2025")
+    // Định dạng chỉ hiển thị ngày, tháng, năm (ví dụ: "Th 5, 13 Thg 9 2025").
     private val dateFormat = SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault())
 
-    // Định dạng ngày giờ chi tiết cho hạn chót (ví dụ: "Th 5, 13 Thg 9 2025, 14:30")
+    // Định dạng hiển thị đầy đủ ngày, tháng, năm và giờ, phút (ví dụ: "Th 5, 13 Thg 9 2025, 14:30").
     private val deadlineFormat = SimpleDateFormat("EEE, dd MMM yyyy, HH:mm", Locale.getDefault())
 
     /**
-     * Định dạng một timestamp (Long) thành một chuỗi ngày tháng (chỉ ngày, không có giờ).
+     * Định dạng một timestamp (kiểu Long) thành chuỗi ngày tháng.
+     * Chỉ bao gồm ngày, không có thông tin về giờ.
      *
-     * @param timestamp Thời gian cần định dạng, tính bằng milliseconds từ epoch.
+     * @param timestamp Thời gian cần định dạng, tính bằng milliseconds kể từ epoch.
      * @return Chuỗi String đại diện cho ngày tháng, ví dụ: "Th 5, 13 Thg 9 2025".
      */
     fun formatDate(timestamp: Long): String {
@@ -30,23 +31,24 @@ object DateFormatter {
     }
 
     /**
-     * Định dạng một đối tượng LocalDate thành một chuỗi ngày tháng (chỉ ngày, không có giờ).
+     * Định dạng một đối tượng LocalDate thành chuỗi ngày tháng.
+     * Chỉ bao gồm ngày, không có thông tin về giờ.
      *
      * @param date Đối tượng LocalDate cần định dạng.
      * @return Chuỗi String đại diện cho ngày tháng, ví dụ: "Th 5, 13 Thg 9 2025".
      */
     fun formatDate(date: LocalDate): String {
-        // Chuyển LocalDate về thời điểm đầu ngày (00:00) theo múi giờ hệ thống
-        // và lấy ra giá trị timestamp để tái sử dụng hàm định dạng ở trên.
+        // Chuyển LocalDate về thời điểm bắt đầu của ngày (00:00) theo múi giờ hệ thống,
+        // sau đó lấy giá trị timestamp để tái sử dụng hàm formatDate(timestamp: Long).
         val timestamp = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         return formatDate(timestamp)
     }
 
     /**
-     * Định dạng một timestamp (Long) thành một chuỗi ngày giờ chi tiết cho deadline.
+     * Định dạng một timestamp (kiểu Long) thành chuỗi ngày giờ chi tiết, phù hợp cho việc hiển thị deadline.
      *
-     * @param timestamp Thời gian cần định dạng, tính bằng milliseconds từ epoch.
-     * @return Chuỗi String đại diện cho ngày giờ, ví dụ: "Th 5, 13 Thg 9 2025, 14:30".
+     * @param timestamp Thời gian cần định dạng, tính bằng milliseconds kể từ epoch.
+     * @return Chuỗi String đại diện cho ngày và giờ, ví dụ: "Th 5, 13 Thg 9 2025, 14:30".
      */
     fun formatDeadlineForDisplay(timestamp: Long): String {
         return deadlineFormat.format(Date(timestamp))

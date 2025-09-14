@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="completed_tasks_header">
+        <!-- "one" dùng cho số lượng là 1 -->
+        <item quantity="one">Đã hoàn thành (%d)</item>
+        <!-- "other" dùng cho các trường hợp còn lại (0, 2, 3...) -->
+        <item quantity="other">Đã hoàn thành (%d)</item>
+    </plurals>
+    <plurals name="overdue_tasks_header">
+        <item quantity="one">Đã quá hạn (%d)</item>
+        <item quantity="other">Đã quá hạn (%d)</item>
+    </plurals>
+</resources>

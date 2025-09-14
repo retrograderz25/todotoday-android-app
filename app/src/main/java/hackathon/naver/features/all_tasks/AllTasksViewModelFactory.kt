@@ -5,34 +5,33 @@ import androidx.lifecycle.ViewModelProvider
 import hackathon.naver.data.repository.TaskRepository
 
 /**
- * Một lớp Factory (nhà máy) chịu trách nhiệm cho việc khởi tạo và cung cấp một thể hiện (instance)
- * của `AllTasksViewModel`.
+ * Lớp Factory (nhà máy) chịu trách nhiệm khởi tạo `AllTasksViewModel`.
  *
- * Mẫu thiết kế Factory là bắt buộc khi ViewModel có các tham số trong hàm khởi tạo (constructor),
- * trong trường hợp này là `TaskRepository`. Nó cho phép hệ thống Android biết cách tạo ViewModel
- * của bạn một cách chính xác.
+ * Việc sử dụng một Factory là bắt buộc khi ViewModel có các tham số phụ thuộc (dependencies)
+ * trong hàm khởi tạo của nó. Android Framework cần một cách chuẩn hóa để tạo ra ViewModel
+ * mà không cần biết chi tiết về các phụ thuộc đó.
  *
- * @param repository Thể hiện của TaskRepository cần được truyền vào cho AllTasksViewModel.
+ * @param repository Thể hiện của `TaskRepository` sẽ được cung cấp (inject) vào ViewModel.
  */
-class AllTasksViewModelFactory(private val repository: TaskRepository) : ViewModelProvider.Factory {
+class AllTasksViewModelFactory(
+    private val repository: TaskRepository
+) : ViewModelProvider.Factory {
 
     /**
-     * Phương thức này được hệ thống gọi khi cần tạo một ViewModel mới.
+     * Phương thức này được hệ thống gọi khi một thể hiện của `AllTasksViewModel` được yêu cầu.
+     * Nó sẽ tạo và trả về một instance mới của ViewModel với các phụ thuộc đã được cung cấp.
      *
      * @param modelClass Lớp của ViewModel cần được tạo.
-     * @return Một thể hiện của ViewModel được yêu cầu.
-     * @throws IllegalArgumentException nếu `modelClass` không phải là `AllTasksViewModel` hoặc lớp con của nó.
+     * @return Một thể hiện mới của `AllTasksViewModel`.
+     * @throws IllegalArgumentException nếu `modelClass` không phải là `AllTasksViewModel::class.java`.
      */
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        // Kiểm tra xem lớp được yêu cầu có phải là AllTasksViewModel hay không.
         if (modelClass.isAssignableFrom(AllTasksViewModel::class.java)) {
-            // Nếu đúng, tạo một AllTasksViewModel mới và truyền repository vào,
-            // sau đó ép kiểu về kiểu T.
+            // Nếu đúng là lớp ViewModel ta cần, khởi tạo nó với phụ thuộc là repository
             return AllTasksViewModel(repository) as T
         }
-        // Nếu không, ném ra một ngoại lệ để báo hiệu rằng Factory này không thể tạo
-        // loại ViewModel được yêu cầu.
+        // Nếu không, ném ra một ngoại lệ để báo lỗi
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }

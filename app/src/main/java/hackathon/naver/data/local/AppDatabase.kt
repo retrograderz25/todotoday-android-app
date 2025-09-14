@@ -1,4 +1,3 @@
-// Tên file: AppDatabase.kt
 package hackathon.naver.data.local
 
 import android.content.Context
@@ -15,68 +14,81 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Lớp cơ sở dữ liệu chính của ứng dụng, sử dụng Room.
- * Định nghĩa các entity và cung cấp quyền truy cập vào các DAO.
- *
- * @property taskDao Cung cấp quyền truy cập vào các thao tác dữ liệu cho Task.
- * @property categoryDao Cung cấp quyền truy cập vào các thao tác dữ liệu cho Category.
+ * Lớp cơ sở dữ liệu chính của ứng dụng, được xây dựng dựa trên Room.
+ * Nó định nghĩa các bảng (entities), phiên bản (version) và cung cấp quyền truy cập vào các DAOs.
  */
 @Database(entities = [Task::class, Category::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
 
+    //region Abstract DAO Providers
+
+    /**
+     * Cung cấp quyền truy cập vào các thao tác dữ liệu cho Task.
+     */
     abstract fun taskDao(): TaskDao
+
+    /**
+     * Cung cấp quyền truy cập vào các thao tác dữ liệu cho Category.
+     */
     abstract fun categoryDao(): CategoryDao
 
+    //endregion
+
+    /**
+     * Đối tượng đồng hành (Companion Object) để triển khai mẫu Singleton,
+     * đảm bảo chỉ có một instance duy nhất của cơ sở dữ liệu trong toàn bộ ứng dụng.
+     */
     companion object {
-        // @Volatile đảm bảo rằng giá trị của INSTANCE luôn được cập nhật và hiển thị
-        // cho tất cả các luồng khác nhau.
+        /**
+         * Annotation @Volatile đảm bảo rằng giá trị của INSTANCE luôn là mới nhất
+         * và an toàn khi truy cập từ nhiều luồng.
+         */
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
         /**
-         * Lấy về một thể hiện (instance) duy nhất của AppDatabase.
-         * Sử dụng mẫu thiết kế Singleton để ngăn chặn việc có nhiều instance của database
-         * được mở cùng một lúc.
-         *
-         * @param context Context của ứng dụng.
-         * @return Thể hiện của AppDatabase.
+         * Lấy về hoặc tạo mới một thể hiện (instance) của AppDatabase.
+         * @param context Context của ứng dụng, được sử dụng để khởi tạo database.
+         * @return Thể hiện Singleton của AppDatabase.
          */
         fun getDatabase(context: Context): AppDatabase {
-            // Chỉ tạo mới instance nếu nó chưa tồn tại.
+            // Sử dụng toán tử Elvis (?:) để trả về instance hiện có hoặc
+            // thực hiện khối synchronized để tạo mới một cách an toàn.
             return INSTANCE ?: synchronized(this) {
+                // Kiểm tra lại bên trong khối synchronized để tránh tạo nhiều instance
+                // nếu nhiều luồng cùng vượt qua kiểm tra đầu tiên.
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    "smart_focus_database" // Tên file database
+                    "smart_focus_database" // Tên file cơ sở dữ liệu
                 )
-                    // Chính sách di chuyển (migration): Xóa và tạo lại database nếu không có
-                    // phương án di chuyển phù hợp.
+                    // Chiến lược migration: Xóa và tạo lại CSDL nếu không có kịch bản migration phù hợp.
+                    // Hữu ích trong quá trình phát triển, nhưng cần cẩn trọng trong môi trường production.
                     .fallbackToDestructiveMigration()
-                    // Thêm callback để thực hiện hành động khi database được tạo.
+                    // Thêm callback để chèn dữ liệu ban đầu khi CSDL được tạo lần đầu.
                     .addCallback(DatabaseCallback())
                     .build()
                 INSTANCE = instance
-                // Trả về instance vừa tạo
                 instance
             }
         }
     }
 
     /**
-     * Callback được kích hoạt khi cơ sở dữ liệu được tạo lần đầu tiên.
-     * Chức năng chính là điền (populate) các dữ liệu mặc định ban đầu.
+     * Callback để thực hiện các hành động khi cơ sở dữ liệu được tạo.
+     * Được sử dụng để điền (populate) các dữ liệu mặc định.
      */
     private class DatabaseCallback : RoomDatabase.Callback() {
         /**
-         * Được gọi sau khi database được tạo nhưng trước khi bất kỳ thao tác nào khác được thực hiện.
+         * Được gọi một lần duy nhất, ngay sau khi CSDL được tạo thành công.
          */
         override fun onCreate(db: SupportSQLiteDatabase) {
             super.onCreate(db)
             INSTANCE?.let { database ->
-                // Sử dụng CoroutineScope với Dispatchers.IO để thực hiện các thao tác
-                // database trên một luồng nền, tránh chặn luồng giao diện người dùng (UI thread).
+                // Khởi chạy coroutine trên luồng IO để thực hiện các thao tác với CSDL
+                // mà không làm ảnh hưởng đến luồng chính (UI).
                 CoroutineScope(Dispatchers.IO).launch {
-                    populateInitialData(database.categoryDao())
+                    populateInitialCategories(database.categoryDao())
                 }
             }
         }
@@ -85,11 +97,14 @@ abstract class AppDatabase : RoomDatabase() {
          * Chèn các danh mục (Category) mặc định vào cơ sở dữ liệu.
          * @param categoryDao DAO để thực hiện thao tác chèn.
          */
-        private suspend fun populateInitialData(categoryDao: CategoryDao) {
-            categoryDao.insertCategory(Category(name = "Học tập"))
-            categoryDao.insertCategory(Category(name = "Dự án nhóm"))
-            categoryDao.insertCategory(Category(name = "Việc làm thêm"))
-            categoryDao.insertCategory(Category(name = "Cá nhân"))
+        private suspend fun populateInitialCategories(categoryDao: CategoryDao) {
+            val defaultCategories = listOf(
+                Category(name = "Học tập"),
+                Category(name = "Dự án nhóm"),
+                Category(name = "Việc làm thêm"),
+                Category(name = "Cá nhân")
+            )
+            defaultCategories.forEach { categoryDao.insertCategory(it) }
         }
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import hackathon.naver.R
 import hackathon.naver.data.local.entity.Task
 import hackathon.naver.features.all_tasks.AllTasksViewModel
 import hackathon.naver.features.all_tasks.ScheduleViewMode
@@ -44,51 +46,30 @@ import hackathon.naver.features.shared.TimelineTaskListView
 import hackathon.naver.features.shared.toDisplayInfo
 import hackathon.naver.features.stats.StatsViewModel
 import hackathon.naver.navigation.AppRoutes
-import hackathon.naver.ui.theme.AccentYellow
-import hackathon.naver.ui.theme.PrimaryBlue
+import hackathon.naver.ui.theme.SuccessGreen
 import hackathon.naver.util.SettingsDataStore
 
-//region 1. ĐỊNH NGHĨA CÁC THÀNH PHẦN ĐIỀU HƯỚNG (NAVIGATION DEFINITIONS)
+// =================================================================================
+// ĐỊNH NGHĨA ĐIỀU HƯỚNG
+// =================================================================================
 
-/** Lớp niêm phong (sealed class) định nghĩa thông tin cho mỗi màn hình trên thanh điều hướng dưới cùng. */
-sealed class BottomBarScreen(
-    val route: String,
-    val title: String,
-    val icon: ImageVector
-) {
-    object FocusZone : BottomBarScreen("focus_zone", "Focus", Icons.Rounded.Star)
-    object Schedule : BottomBarScreen("schedule", "Schedule", Icons.Rounded.Schedule)
-    object AddTask : BottomBarScreen("add_task_action", "", Icons.Default.Add)
-    object Calendar : BottomBarScreen("calendar", "Calendar", Icons.Default.CalendarMonth)
-    object Profile : BottomBarScreen("profile", "Cá nhân", Icons.Default.Person)
+sealed class BottomBarScreen(val route: String, val titleResId: Int, val icon: ImageVector) {
+    object FocusZone : BottomBarScreen("focus_zone", R.string.bottom_nav_focus, Icons.Rounded.Star)
+    object Schedule : BottomBarScreen("schedule", R.string.bottom_nav_schedule, Icons.Rounded.Schedule)
+    object AddTask : BottomBarScreen("add_task_action", 0, Icons.Default.Add)
+    object Calendar : BottomBarScreen("calendar", R.string.bottom_nav_calendar, Icons.Default.CalendarMonth)
+    object Profile : BottomBarScreen("profile", R.string.bottom_nav_profile, Icons.Default.Person)
 }
 
-/** Danh sách các màn hình sẽ được hiển thị trên thanh điều hướng dưới cùng. */
 private val bottomNavScreens = listOf(
-    BottomBarScreen.FocusZone,
-    BottomBarScreen.Schedule,
-    BottomBarScreen.AddTask,
-    BottomBarScreen.Calendar,
-    BottomBarScreen.Profile,
+    BottomBarScreen.FocusZone, BottomBarScreen.Schedule, BottomBarScreen.AddTask,
+    BottomBarScreen.Calendar, BottomBarScreen.Profile
 )
 
-//endregion
+// =================================================================================
+// COMPOSABLE MÀN HÌNH CHÍNH
+// =================================================================================
 
-
-//region 2. COMPOSABLE MÀN HÌNH CHÍNH (MAIN SCREEN COMPOSABLE)
-
-/**
- * Composable chính, đóng vai trò là "bộ khung" cho toàn bộ ứng dụng sau khi đăng nhập.
- * Nó quản lý `Scaffold`, `NavHost` cho các tab chính, và các thành phần UI chung như TopBar, BottomBar.
- *
- * @param mainNavController Bộ điều hướng chính của ứng dụng, dùng để điều hướng đến các màn hình không thuộc BottomBar (như Add/Edit, Search, Stats).
- * @param allTasksViewModel ViewModel chung, chứa logic và trạng thái của tất cả các công việc.
- * @param statsViewModel ViewModel cho màn hình thống kê.
- * @param focusZoneViewModel ViewModel cho màn hình Focus Zone.
- * @param sharedAppBarViewModel ViewModel cung cấp dữ liệu cho AppBar động.
- * @param settingsDataStore Đối tượng để truy cập cài đặt của ứng dụng.
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     mainNavController: NavHostController,
@@ -98,166 +79,177 @@ fun MainScreen(
     sharedAppBarViewModel: SharedAppBarViewModel,
     settingsDataStore: SettingsDataStore
 ) {
-    // --- KHỞI TẠO STATE VÀ CÁC BỘ ĐIỀU KHIỂN ---
     val bottomNavController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
-    val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
 
-    // Khởi tạo ProfileViewModel với repository từ AllTasksViewModel để chia sẻ dữ liệu.
-    val profileViewModel: ProfileViewModel = viewModel(
-        factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return ProfileViewModel(allTasksViewModel.repository) as T
-            }
-        }
-    )
+    HandleSnackbarEvents(allTasksViewModel, snackbarHostState)
 
-    // --- KHAI BÁO TÀI NGUYÊN CHUNG ---
-    val warningColor = MaterialTheme.colorScheme.tertiary
-    val errorColor = MaterialTheme.colorScheme.error
-    val starIcon = Icons.Filled.Star
-    val fireIcon = Icons.Filled.LocalFireDepartment
-
-    // --- XỬ LÝ HIỆU ỨNG PHỤ (SIDE-EFFECTS) ---
-    // Lắng nghe các sự kiện một lần từ ViewModel, ví dụ như hiển thị Snackbar.
-    LaunchedEffect(key1 = Unit) {
-        allTasksViewModel.snackbarEvent.collect { event ->
-            when (event) {
-                is SnackbarEvent.ShowUndoDeleteSnackbar -> {
-                    val result = snackbarHostState.showSnackbar(
-                        message = "Đã xóa '${event.taskTitle}'",
-                        actionLabel = "HOÀN TÁC",
-                        duration = SnackbarDuration.Short
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        allTasksViewModel.undoDelete()
-                    }
-                }
-            }
-        }
-    }
-
-    // --- BỐ CỤC GIAO DIỆN CHÍNH ---
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            // Hiển thị TopAppBar phù hợp với màn hình hiện tại.
-            val currentScreen = bottomNavScreens.find { it.route == currentRoute }
-            when (currentScreen) {
-                is BottomBarScreen.Schedule -> {
-                    val viewMode by allTasksViewModel.currentViewMode.collectAsState()
-                    val showCompleted by allTasksViewModel.showCompletedTasks.collectAsState()
-                    TopAppBar(
-                        title = { ScheduleAppBarTitle(currentMode = viewMode, onClick = allTasksViewModel::toggleScheduleViewMode) },
-                        actions = { // <-- THÊM MỚI: Thêm `actions`
-                            IconButton(onClick = { allTasksViewModel.toggleShowCompletedTasks() }) {
-                                Icon(
-                                    imageVector = if (showCompleted) Icons.Default.DoneAll else Icons.Default.AllInbox,
-                                    contentDescription = if (showCompleted) "Ẩn việc đã hoàn thành" else "Hiện việc đã hoàn thành",
-                                    tint = Color.White // Đảm bảo icon có màu trắng trên nền xanh
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryBlue, titleContentColor = Color.White)
-                    )
-                }
-                is BottomBarScreen.Profile -> {
-                    TopAppBar(
-                        title = { Text("Cá nhân & Cài đặt") },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryBlue, titleContentColor = Color.White)
-                    )
-                }
-                is BottomBarScreen.FocusZone, is BottomBarScreen.Calendar -> {
-                    if (currentScreen != null) {
-                        DynamicAppBar(viewModel = sharedAppBarViewModel, title = currentScreen.title)
-                    }
-                }
-                else -> { /* Không hiển thị TopAppBar cho các màn hình khác như AddTask */ }
-            }
+            MainTopAppBar(bottomNavController, allTasksViewModel, sharedAppBarViewModel)
         },
         floatingActionButton = {
-            // Hiển thị nút FAB tìm kiếm trên các màn hình có danh sách.
-            if (currentRoute == BottomBarScreen.FocusZone.route || currentRoute == BottomBarScreen.Schedule.route) {
-                SmallFloatingActionButton(
-                    onClick = { mainNavController.navigate(AppRoutes.SEARCH) },
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                ) {
-                    Icon(Icons.Default.Search, "Search Tasks")
-                }
-            }
+            MainFloatingActionButton(bottomNavController, mainNavController)
         },
         bottomBar = {
-            BottomNavigationBar(bottomNavController = bottomNavController, mainNavController = mainNavController)
+            MainBottomNavigationBar(bottomNavController, mainNavController)
         }
     ) { innerPadding ->
-        // NavHost quản lý việc chuyển đổi giữa các màn hình trong BottomBar.
-        NavHost(
-            navController = bottomNavController,
-            startDestination = BottomBarScreen.FocusZone.route,
-            modifier = Modifier.padding(innerPadding)
-        ) {
-            // Định nghĩa callback chung để điều hướng đến màn hình Add/Edit.
-            val onTaskClick: (Task) -> Unit = { task -> mainNavController.navigate("${AppRoutes.ADD_EDIT_TASK}/${task.id}") }
+        MainContentNavHost(
+            modifier = Modifier.padding(innerPadding),
+            bottomNavController = bottomNavController,
+            mainNavController = mainNavController,
+            allTasksViewModel = allTasksViewModel,
+            focusZoneViewModel = focusZoneViewModel,
+            statsViewModel = statsViewModel,
+            settingsDataStore = settingsDataStore
+        )
+    }
+}
 
-            composable(BottomBarScreen.FocusZone.route) {
-                FocusZoneScreen(focusZoneViewModel, allTasksViewModel, onTaskClick)
+// =================================================================================
+// CÁC COMPOSABLE CẤU TRÚC CHÍNH
+// =================================================================================
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainTopAppBar(
+    bottomNavController: NavHostController,
+    allTasksViewModel: AllTasksViewModel,
+    sharedAppBarViewModel: SharedAppBarViewModel
+) {
+    val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+    val currentScreen = bottomNavScreens.find { it.route == currentRoute }
+
+    val appBarColors = TopAppBarDefaults.topAppBarColors(
+        containerColor = MaterialTheme.colorScheme.primary,
+        titleContentColor = MaterialTheme.colorScheme.onPrimary,
+        actionIconContentColor = MaterialTheme.colorScheme.onPrimary
+    )
+
+    when (currentScreen) {
+        is BottomBarScreen.Schedule -> {
+            val viewMode by allTasksViewModel.currentViewMode.collectAsState()
+            val showCompleted by allTasksViewModel.showCompletedTasks.collectAsState()
+            ScheduleTopAppBar(
+                currentMode = viewMode,
+                showCompleted = showCompleted,
+                onToggleViewMode = allTasksViewModel::toggleScheduleViewMode,
+                onToggleShowCompleted = allTasksViewModel::toggleShowCompletedTasks,
+                colors = appBarColors
+            )
+        }
+        is BottomBarScreen.Profile, is BottomBarScreen.FocusZone, is BottomBarScreen.Calendar -> {
+            if (currentScreen != null) {
+                DynamicAppBar(
+                    viewModel = sharedAppBarViewModel,
+                    title = stringResource(id = currentScreen.titleResId),
+                    colors = appBarColors
+                )
             }
-            composable(BottomBarScreen.Schedule.route) {
-                val viewMode by allTasksViewModel.currentViewMode.collectAsState()
-                when (viewMode) {
-                    ScheduleViewMode.SCHEDULE -> {
-                        val timelineItems by allTasksViewModel.timelineScheduledTasks.collectAsState()
-                        TimelineTaskListView(timelineItems, allTasksViewModel, onTaskClick)
-                    }
-                    ScheduleViewMode.ALL_TASKS -> {
-                        val tasksToDisplay by allTasksViewModel.displayedTasksOnScheduleTab.collectAsState()
-                        val displayInfos = tasksToDisplay.map { it.toDisplayInfo(warningColor, errorColor, starIcon, fireIcon) }
-                        TaskListView(displayInfos, allTasksViewModel, onTaskClick)
-                    }
-                }
-            }
-            composable(BottomBarScreen.Calendar.route) {
-                CalendarScreen(allTasksViewModel, onTaskClick)
-            }
-            composable(BottomBarScreen.Profile.route) {
-                ProfileScreen(profileViewModel, settingsDataStore) { mainNavController.navigate(AppRoutes.STATS) }
-            }
+        }
+        else -> { /* No TopAppBar */ }
+    }
+}
+
+@Composable
+private fun MainFloatingActionButton(
+    bottomNavController: NavHostController,
+    mainNavController: NavHostController
+) {
+    val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+
+    if (currentRoute == BottomBarScreen.FocusZone.route || currentRoute == BottomBarScreen.Schedule.route) {
+        SmallFloatingActionButton(
+            onClick = { mainNavController.navigate(AppRoutes.SEARCH) },
+                containerColor = MaterialTheme.colorScheme.surfaceDim,
+            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp)
+        ) {
+            Icon(Icons.Default.Search, stringResource(id = R.string.cd_search_tasks))
         }
     }
 }
 
-//endregion
-
-
-//region 3. CÁC COMPOSABLE PHỤ (CHILD COMPOSABLES)
-
-/** Composable cho thanh điều hướng dưới cùng. */
 @Composable
-private fun BottomNavigationBar(bottomNavController: NavHostController, mainNavController: NavHostController) {
+private fun MainContentNavHost(
+    modifier: Modifier,
+    bottomNavController: NavHostController,
+    mainNavController: NavHostController,
+    allTasksViewModel: AllTasksViewModel,
+    focusZoneViewModel: FocusZoneViewModel,
+    statsViewModel: StatsViewModel,
+    settingsDataStore: SettingsDataStore
+) {
+    val onTaskClick: (Task) -> Unit = { task -> mainNavController.navigate("${AppRoutes.ADD_EDIT_TASK}/${task.id}") }
+    val warningColor = MaterialTheme.colorScheme.tertiary
+    val errorColor = MaterialTheme.colorScheme.error
+
+    NavHost(
+        navController = bottomNavController,
+        startDestination = BottomBarScreen.FocusZone.route,
+        modifier = modifier
+    ) {
+        composable(BottomBarScreen.FocusZone.route) {
+            FocusZoneScreen(focusZoneViewModel, allTasksViewModel, onTaskClick)
+        }
+        composable(BottomBarScreen.Schedule.route) {
+            val viewMode by allTasksViewModel.currentViewMode.collectAsState()
+            if (viewMode == ScheduleViewMode.SCHEDULE) {
+                val timelineItems by allTasksViewModel.timelineScheduledTasks.collectAsState()
+                TimelineTaskListView(timelineItems, allTasksViewModel, onTaskClick)
+            } else {
+                val tasks by allTasksViewModel.displayedTasksOnScheduleTab.collectAsState()
+                val displayInfos = tasks.map { it.toDisplayInfo(warningColor, errorColor, Icons.Default.Star, Icons.Default.LocalFireDepartment) }
+                TaskListView(displayInfos, allTasksViewModel, onTaskClick)
+            }
+        }
+        composable(BottomBarScreen.Calendar.route) {
+            CalendarScreen(allTasksViewModel, onTaskClick)
+        }
+        composable(BottomBarScreen.Profile.route) {
+            val profileViewModel: ProfileViewModel = viewModel(factory = object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = ProfileViewModel(allTasksViewModel.repository) as T
+            })
+            ProfileScreen(profileViewModel, settingsDataStore) { mainNavController.navigate(AppRoutes.STATS) }
+        }
+    }
+}
+
+// =================================================================================
+// CÁC COMPOSABLE CON (UI Components)
+// =================================================================================
+
+@Composable
+private fun MainBottomNavigationBar(bottomNavController: NavHostController, mainNavController: NavHostController) {
     val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
-    NavigationBar {
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    ) {
         bottomNavScreens.forEach { screen ->
+            val title = if (screen.titleResId != 0) stringResource(id = screen.titleResId) else ""
             if (screen is BottomBarScreen.AddTask) {
-                // Xử lý riêng cho nút "Thêm Task" ở giữa.
                 NavigationBarItem(
                     selected = false,
                     onClick = { mainNavController.navigate("${AppRoutes.ADD_EDIT_TASK}/-1") },
                     icon = {
                         Box(
-                            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(AccentYellow),
+                            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.tertiary), // Màu Vàng Năng Lượng
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(screen.icon, "Add Task", tint = Color.Black)
+                            Icon(screen.icon, stringResource(id = R.string.cd_add_task), tint = MaterialTheme.colorScheme.onTertiary)
                         }
                     },
                     label = null
                 )
             } else {
-                // Xử lý cho các mục điều hướng thông thường.
                 NavigationBarItem(
                     selected = currentDestination?.route == screen.route,
                     onClick = {
@@ -267,18 +259,47 @@ private fun BottomNavigationBar(bottomNavController: NavHostController, mainNavC
                             restoreState = true
                         }
                     },
-                    icon = { Icon(screen.icon, screen.title) },
-                    label = { Text(screen.title) }
+                    icon = { Icon(screen.icon, title) },
+                    label = { Text(title) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 )
             }
         }
     }
 }
 
-/** Composable cho TopAppBar động, hiển thị các chỉ số thống kê. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DynamicAppBar(viewModel: SharedAppBarViewModel, title: String) {
+private fun ScheduleTopAppBar(
+    currentMode: ScheduleViewMode,
+    showCompleted: Boolean,
+    onToggleViewMode: () -> Unit,
+    onToggleShowCompleted: () -> Unit,
+    colors: TopAppBarColors
+) {
+    TopAppBar(
+        title = { ScheduleAppBarTitle(currentMode = currentMode, onClick = onToggleViewMode) },
+        actions = {
+            val contentDesc = if (showCompleted) stringResource(R.string.cd_hide_completed) else stringResource(R.string.cd_show_completed)
+            IconButton(onClick = onToggleShowCompleted) {
+                Icon(
+                    imageVector = if (showCompleted) Icons.Default.DoneAll else Icons.Default.AllInbox,
+                    contentDescription = contentDesc
+                )
+            }
+        },
+        colors = colors
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DynamicAppBar(viewModel: SharedAppBarViewModel, title: String, colors: TopAppBarColors) {
     val uiState by viewModel.appBarUiState.collectAsState()
 
     TopAppBar(
@@ -286,32 +307,43 @@ private fun DynamicAppBar(viewModel: SharedAppBarViewModel, title: String) {
         actions = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(end = 8.dp)) {
                 if (uiState.remainingToday > 0) {
-                    StatChip(uiState.remainingToday, "Còn lại trong ngày", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer, MaterialTheme.colorScheme.tertiary)
+                    StatChip(uiState.remainingToday, stringResource(R.string.stats_chip_remaining_today),
+                        containerColor = MaterialTheme.colorScheme.tertiary,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        borderColor = MaterialTheme.colorScheme.tertiary
+                    )
                 }
                 if (uiState.completedToday > 0) {
-                    StatChip(uiState.completedToday, "Đã hoàn thành hôm nay", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primary)
+                    StatChip(uiState.completedToday, stringResource(R.string.stats_chip_completed_today),
+                        containerColor = SuccessGreen,
+                        contentColor = MaterialTheme.colorScheme.primaryContainer,
+                        borderColor = SuccessGreen
+                    )
                 }
                 if (uiState.overdue > 0) {
-                    StatChip(uiState.overdue, "Quá hạn", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, MaterialTheme.colorScheme.error)
+                    StatChip(uiState.overdue, stringResource(R.string.stats_chip_overdue),
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        borderColor = MaterialTheme.colorScheme.error
+                    )
                 }
             }
         },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryBlue, titleContentColor = Color.White)
+        colors = colors
     )
 }
 
-/** Composable cho một "chip" thống kê nhỏ hiển thị trên `DynamicAppBar`. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun StatChip(value: Int, tooltipText: String, containerColor: Color, contentColor: Color, borderColor: Color) {
-    val tooltipState = rememberTooltipState()
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(tooltipText) } },
-        state = tooltipState
+        state = rememberTooltipState()
     ) {
         Box(
-            modifier = Modifier.height(32.dp).border(1.5.dp, borderColor, CircleShape).background(containerColor, CircleShape).padding(horizontal = 16.dp),
+            modifier = Modifier.height(32.dp).border(1.5.dp, borderColor, CircleShape)
+                .background(containerColor, CircleShape).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(value.toString(), color = contentColor, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
@@ -319,21 +351,46 @@ private fun StatChip(value: Int, tooltipText: String, containerColor: Color, con
     }
 }
 
-/** Composable cho tiêu đề của TopAppBar trên màn hình Schedule, cho phép chuyển đổi chế độ xem. */
 @Composable
 private fun ScheduleAppBarTitle(currentMode: ScheduleViewMode, onClick: () -> Unit) {
-    val title = when (currentMode) {
-        ScheduleViewMode.SCHEDULE -> "Lịch trình"
-        ScheduleViewMode.ALL_TASKS -> "Tất cả Nhiệm vụ"
+    val titleRes = when (currentMode) {
+        ScheduleViewMode.SCHEDULE -> R.string.schedule_view_timeline
+        ScheduleViewMode.ALL_TASKS -> R.string.schedule_view_all_tasks
     }
     Row(
         modifier = Modifier.clickable(onClick = onClick, role = Role.Button),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(text = title)
-        Icon(Icons.Default.SwapHoriz, "Chuyển đổi chế độ xem")
+        Text(text = stringResource(id = titleRes))
+        Icon(Icons.Default.SwapHoriz, stringResource(id = R.string.cd_toggle_view_mode))
     }
 }
 
-//endregion
+// =================================================================================
+// LOGIC HỖ TRỢ & SIDE EFFECTS
+// =================================================================================
+
+@Composable
+private fun HandleSnackbarEvents(
+    allTasksViewModel: AllTasksViewModel,
+    snackbarHostState: SnackbarHostState
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(key1 = snackbarHostState) {
+        allTasksViewModel.snackbarEvent.collect { event ->
+            when (event) {
+                is SnackbarEvent.ShowUndoDeleteSnackbar -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.snackbar_task_deleted, event.taskTitle),
+                        actionLabel = context.getString(R.string.snackbar_action_undo),
+                        duration = SnackbarDuration.Short
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        allTasksViewModel.undoDelete()
+                    }
+                }
+            }
+        }
+    }
+}

@@ -3,14 +3,18 @@ package hackathon.naver.features.shared
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import hackathon.naver.data.repository.TaskRepository
+import java.util.Calendar
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import java.util.Calendar
+
+// =================================================================================
+// ĐỊNH NGHĨA STATE
+// =================================================================================
 
 /**
- * Lớp dữ liệu (data class) đại diện cho trạng thái của AppBar dùng chung.
+ * Lớp dữ liệu đại diện cho trạng thái của AppBar dùng chung.
  * Chứa các thông tin tóm tắt về công việc để hiển thị nhanh cho người dùng.
  *
  * @param remainingToday Số công việc có hạn chót trong hôm nay và chưa hoàn thành.
@@ -23,6 +27,10 @@ data class AppBarUiState(
     val overdue: Int = 0
 )
 
+// =================================================================================
+// VIEWMODEL
+// =================================================================================
+
 /**
  * ViewModel chịu trách nhiệm cung cấp dữ liệu cho AppBar được chia sẻ trên nhiều màn hình.
  * Nó lắng nghe sự thay đổi của toàn bộ danh sách công việc và tính toán ra `AppBarUiState`.
@@ -32,62 +40,61 @@ data class AppBarUiState(
 class SharedAppBarViewModel(repository: TaskRepository) : ViewModel() {
 
     /**
-     * Một StateFlow chứa trạng thái UI cho AppBar.
-     * Nó sẽ tự động cập nhật mỗi khi danh sách công việc trong repository thay đổi.
+     * [Public UI Flow] Một StateFlow chứa trạng thái UI cho AppBar.
+     * Nó sẽ tự động tính toán lại và phát ra giá trị mới mỗi khi danh sách
+     * công việc trong repository có sự thay đổi.
      */
     val appBarUiState: StateFlow<AppBarUiState> = repository.allTasks
         .map { allTasks ->
-            // --- BƯỚC 1: TÍNH TOÁN MỐC THỜI GIAN "HÔM NAY" ---
+            // --- Bước 1: Tính toán các mốc thời gian ---
+            val now = System.currentTimeMillis()
+            val startOfDay = getStartOfDayInMillis()
+            val endOfDay = getEndOfDayInMillis()
 
-            // Lấy thời điểm đầu ngày hôm nay (00:00:00).
-            // Quan trọng: Calendar là đối tượng có thể thay đổi (mutable),
-            // các lệnh set() sẽ thay đổi cùng một instance `now`.
-            val now = Calendar.getInstance()
-            val startOfDay = now.apply {
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }.timeInMillis
+            // --- Bước 2: Phân loại công việc để tối ưu hóa ---
+            val (doneTasks, todoTasks) = allTasks.partition { it.status == "DONE" }
 
-            // Lấy thời điểm cuối ngày hôm nay (23:59:59.999).
-            val endOfDay = now.apply {
-                set(Calendar.HOUR_OF_DAY, 23)
-                set(Calendar.MINUTE, 59)
-                set(Calendar.SECOND, 59)
-                set(Calendar.MILLISECOND, 999)
-            }.timeInMillis
+            // --- Bước 3: Tính toán các chỉ số ---
+            val remainingToday = todoTasks.count { it.deadline in startOfDay..endOfDay }
+            val completedToday = doneTasks.count { it.completedAt in startOfDay..endOfDay }
+            val overdue = todoTasks.count { it.deadline < startOfDay }
 
-
-            // --- BƯỚC 2: PHÂN LOẠI CÔNG VIỆC ---
-
-            val todoTasks = allTasks.filter { it.status == "TODO" }
-            val doneTasks = allTasks.filter { it.status == "DONE" }
-
-
-            // --- BƯỚC 3: TÍNH TOÁN CÁC CHỈ SỐ ---
-
-            // Đếm số công việc chưa xong có deadline trong khoảng thời gian của hôm nay.
-            val remainingToday = todoTasks.count {
-                it.deadline in startOfDay..endOfDay
-            }
-
-            // Đếm số công việc đã xong có thời gian hoàn thành trong khoảng của hôm nay.
-            val completedToday = doneTasks.count {
-                it.completedAt != null && it.completedAt in startOfDay..endOfDay
-            }
-
-            // Đếm số công việc chưa xong có deadline trước thời điểm bắt đầu ngày hôm nay.
-            val overdue = todoTasks.count {
-                it.deadline < startOfDay
-            }
-
-            // --- BƯỚC 4: TẠO VÀ TRẢ VỀ TRẠNG THÁI UI MỚI ---
-            AppBarUiState(remainingToday, completedToday, overdue)
+            // --- Bước 4: Tạo và trả về trạng thái UI mới ---
+            AppBarUiState(
+                remainingToday = remainingToday,
+                completedToday = completedToday,
+                overdue = overdue
+            )
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = AppBarUiState() // Giá trị ban đầu khi chưa có dữ liệu
         )
+
+    // --- Private Helper Functions ---
+
+    /**
+     * Trả về timestamp (milliseconds) của thời điểm bắt đầu ngày hôm nay (00:00:00.000).
+     */
+    private fun getStartOfDayInMillis(): Long {
+        return Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+
+    /**
+     * Trả về timestamp (milliseconds) của thời điểm kết thúc ngày hôm nay (23:59:59.999).
+     */
+    private fun getEndOfDayInMillis(): Long {
+        return Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
+        }.timeInMillis
+    }
 }

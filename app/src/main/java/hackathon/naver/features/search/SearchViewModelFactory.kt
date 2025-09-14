@@ -5,31 +5,33 @@ import androidx.lifecycle.ViewModelProvider
 import hackathon.naver.data.repository.TaskRepository
 
 /**
- * Một lớp Factory (nhà máy) chịu trách nhiệm cho việc khởi tạo `SearchViewModel`.
+ * Lớp Factory (nhà máy) chịu trách nhiệm khởi tạo `SearchViewModel`.
  *
- * Việc sử dụng Factory là bắt buộc vì `SearchViewModel` có một tham số phụ thuộc (dependency)
- * là `TaskRepository` trong hàm khởi tạo (constructor), cần được cung cấp khi tạo ViewModel.
+ * Việc sử dụng một Factory là bắt buộc khi ViewModel có các tham số phụ thuộc (dependencies)
+ * trong hàm khởi tạo của nó. Android Framework cần một cách chuẩn hóa để tạo ra ViewModel
+ * mà không cần biết chi tiết về các phụ thuộc đó.
  *
- * @param repository Thể hiện của TaskRepository sẽ được inject vào SearchViewModel.
+ * @param repository Thể hiện của `TaskRepository` sẽ được cung cấp (inject) vào ViewModel.
  */
-class SearchViewModelFactory(private val repository: TaskRepository) : ViewModelProvider.Factory {
+class SearchViewModelFactory(
+    private val repository: TaskRepository
+) : ViewModelProvider.Factory {
 
     /**
-     * Phương thức này được hệ thống ViewModel của Android gọi khi cần tạo một thể hiện mới
-     * của `SearchViewModel`.
+     * Phương thức này được hệ thống gọi khi một thể hiện của `SearchViewModel` được yêu cầu.
+     * Nó sẽ tạo và trả về một instance mới của ViewModel với các phụ thuộc đã được cung cấp.
      *
      * @param modelClass Lớp của ViewModel cần được tạo.
      * @return Một thể hiện mới của `SearchViewModel`.
-     * @throws IllegalArgumentException nếu `modelClass` không phải là `SearchViewModel`.
+     * @throws IllegalArgumentException nếu `modelClass` không phải là `SearchViewModel::class.java`.
      */
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        // Kiểm tra xem lớp ViewModel được yêu cầu có phải là SearchViewModel hay không.
         if (modelClass.isAssignableFrom(SearchViewModel::class.java)) {
-            // Nếu đúng, tạo một thể hiện mới của SearchViewModel, truyền repository vào.
+            // Nếu đúng là lớp ViewModel ta cần, khởi tạo nó với phụ thuộc là repository
             return SearchViewModel(repository) as T
         }
-        // Nếu không, ném ra ngoại lệ để báo hiệu rằng Factory này không thể tạo loại ViewModel được yêu cầu.
+        // Nếu không, ném ra một ngoại lệ để báo lỗi
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }

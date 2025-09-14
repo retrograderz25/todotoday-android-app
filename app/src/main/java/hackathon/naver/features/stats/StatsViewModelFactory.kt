@@ -5,33 +5,33 @@ import androidx.lifecycle.ViewModelProvider
 import hackathon.naver.data.repository.TaskRepository
 
 /**
- * Một lớp Factory (nhà máy) chịu trách nhiệm cho việc khởi tạo `StatsViewModel`.
+ * Lớp Factory (nhà máy) chịu trách nhiệm khởi tạo `StatsViewModel`.
  *
- * Việc sử dụng Factory là cần thiết vì `StatsViewModel` yêu cầu một `TaskRepository`
- * trong hàm khởi tạo (constructor), và chúng ta cần cung cấp thể hiện (instance) này
- * một cách thủ công cho hệ thống ViewModel của Android.
+ * Việc sử dụng một Factory là bắt buộc khi ViewModel có các tham số phụ thuộc (dependencies)
+ * trong hàm khởi tạo của nó. Android Framework cần một cách chuẩn hóa để tạo ra ViewModel
+ * mà không cần biết chi tiết về các phụ thuộc đó.
  *
- * @param repository Thể hiện của TaskRepository sẽ được inject vào StatsViewModel.
+ * @param repository Thể hiện của `TaskRepository` sẽ được cung cấp (inject) vào ViewModel.
  */
-class StatsViewModelFactory(private val repository: TaskRepository) : ViewModelProvider.Factory {
+class StatsViewModelFactory(
+    private val repository: TaskRepository
+) : ViewModelProvider.Factory {
 
     /**
      * Phương thức này được hệ thống gọi khi một thể hiện của `StatsViewModel` được yêu cầu.
+     * Nó sẽ tạo và trả về một instance mới của ViewModel với các phụ thuộc đã được cung cấp.
      *
-     * @param modelClass Lớp của ViewModel cần được tạo, trong trường hợp này phải là `StatsViewModel::class.java`.
+     * @param modelClass Lớp của ViewModel cần được tạo.
      * @return Một thể hiện mới của `StatsViewModel`.
-     * @throws IllegalArgumentException nếu `modelClass` không phải là `StatsViewModel`.
+     * @throws IllegalArgumentException nếu `modelClass` không phải là `StatsViewModel::class.java`.
      */
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        // Kiểm tra xem lớp ViewModel được yêu cầu có phải là StatsViewModel hay không.
         if (modelClass.isAssignableFrom(StatsViewModel::class.java)) {
-            // Nếu đúng, tạo một thể hiện mới của StatsViewModel, truyền repository vào,
-            // và ép kiểu về kiểu T một cách an toàn.
+            // Nếu đúng là lớp ViewModel ta cần, khởi tạo nó với phụ thuộc là repository
             return StatsViewModel(repository) as T
         }
-        // Nếu không, ném ra một ngoại lệ để báo rằng Factory này không thể xử lý
-        // việc tạo loại ViewModel được yêu-cầu.
+        // Nếu không, ném ra một ngoại lệ để báo lỗi
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }

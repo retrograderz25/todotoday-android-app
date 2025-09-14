@@ -9,38 +9,32 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * Repository quản lý việc truy cập dữ liệu cho Task và Category.
- * Lớp này trừu tượng hóa nguồn dữ liệu (trong trường hợp này là Room database)
- * và cung cấp một API sạch sẽ cho các tầng khác (như ViewModel) sử dụng.
+ * Lớp này trừu tượng hóa các nguồn dữ liệu (ở đây là Room database) và cung cấp
+ * một API sạch sẽ, tập trung cho các tầng khác của ứng dụng (ví dụ: ViewModel).
  *
- * @param taskDao DAO cho các thao tác liên quan đến Task.
- * @param categoryDao DAO cho các thao tác liên quan đến Category.
+ * @property taskDao DAO để thực hiện các thao tác với bảng Task.
+ * @property categoryDao DAO để thực hiện các thao tác với bảng Category.
  */
 class TaskRepository(
     private val taskDao: TaskDao,
     private val categoryDao: CategoryDao
 ) {
 
-    // --- Luồng dữ liệu (Data Flows) ---
-
-    /** Một Flow chứa danh sách tất cả các công việc, tự động cập nhật khi có thay đổi. */
-    val allTasks: Flow<List<Task>> = taskDao.getAllTasks()
-
-    /** Một Flow chứa danh sách tất cả các danh mục, tự động cập nhật khi có thay đổi. */
-    val allCategories: Flow<List<Category>> = categoryDao.getAllCategories()
-
-
-    // --- Thao tác với Category ---
+    //region Public Data Flows
 
     /**
-     * Chèn một danh mục mới vào cơ sở dữ liệu.
-     * @param category Đối tượng Category cần chèn.
+     * Một Flow cung cấp danh sách tất cả các công việc, tự động cập nhật khi có thay đổi.
      */
-    suspend fun insertCategory(category: Category) {
-        categoryDao.insertCategory(category)
-    }
+    val allTasks: Flow<List<Task>> = taskDao.getAllTasks()
 
+    /**
+     * Một Flow cung cấp danh sách tất cả các danh mục, tự động cập nhật khi có thay đổi.
+     */
+    val allCategories: Flow<List<Category>> = categoryDao.getAllCategories()
 
-    // --- Thao tác với Task (CRUD & Lấy theo ID) ---
+    //endregion
+
+    //region Task Operations
 
     /**
      * Chèn một công việc mới vào cơ sở dữ liệu.
@@ -52,7 +46,7 @@ class TaskRepository(
 
     /**
      * Cập nhật một công việc đã tồn tại.
-     * @param task Đối tượng Task cần cập nhật.
+     * @param task Đối tượng Task chứa dữ liệu đã được cập nhật.
      */
     suspend fun update(task: Task) {
         taskDao.updateTask(task)
@@ -67,26 +61,59 @@ class TaskRepository(
     }
 
     /**
-     * Lấy một công việc cụ thể dựa vào ID.
-     * @param id ID của công việc cần tìm.
+     * Lấy một công việc cụ thể dựa vào ID của nó.
+     * @param id ID của công việc cần truy vấn.
      * @return Đối tượng Task nếu tìm thấy, ngược lại trả về null.
      */
     suspend fun getTaskById(id: Int): Task? {
         return taskDao.getTaskById(id)
     }
 
+    /**
+     * Cập nhật danh mục cho một danh sách các công việc.
+     * Dùng để chuyển các công việc từ danh mục bị xóa sang một danh mục mặc định.
+     * @param tasks Danh sách các công việc cần cập nhật.
+     * @param newCategory Tên của danh mục mới.
+     */
+    suspend fun updateCategoryForTasks(tasks: List<Task>, newCategory: String) {
+        tasks.forEach { task ->
+            taskDao.updateTask(task.copy(category = newCategory))
+        }
+    }
 
-    // --- Logic tìm kiếm nâng cao ---
+    //endregion
+
+    //region Category Operations
 
     /**
-     * Tìm kiếm công việc dựa trên nhiều tiêu chí một cách linh hoạt.
-     * Xây dựng một câu lệnh SQL động để truy vấn.
+     * Chèn một danh mục mới vào cơ sở dữ liệu.
+     * @param category Đối tượng Category cần chèn.
+     */
+    suspend fun insertCategory(category: Category) {
+        categoryDao.insertCategory(category)
+    }
+
+    /**
+     * Xóa một danh mục khỏi cơ sở dữ liệu.
+     * @param category Đối tượng Category cần xóa.
+     */
+    suspend fun deleteCategory(category: Category) {
+        categoryDao.deleteCategory(category)
+    }
+
+    //endregion
+
+    //region Advanced Search
+
+    /**
+     * Tìm kiếm công việc dựa trên nhiều tiêu chí lọc một cách linh hoạt.
+     * Phương thức này xây dựng một câu lệnh SQL động để truy vấn dữ liệu.
      *
-     * @param keyword Từ khóa tìm kiếm trong tiêu đề hoặc mô tả.
-     * @param startDate Ngày bắt đầu (dưới dạng Long/timestamp) để lọc theo hạn chót.
-     * @param endDate Ngày kết thúc (dưới dạng Long/timestamp) để lọc theo hạn chót.
+     * @param keyword Từ khóa để tìm kiếm trong tiêu đề hoặc mô tả của công việc.
+     * @param startDate Mốc thời gian bắt đầu (timestamp) để lọc theo hạn chót.
+     * @param endDate Mốc thời gian kết thúc (timestamp) để lọc theo hạn chót.
      * @param categories Danh sách các tên danh mục cần lọc.
-     * @return Danh sách các Task thỏa mãn điều kiện tìm kiếm.
+     * @return Danh sách các Task thỏa mãn tất cả các điều kiện tìm kiếm đã cung cấp.
      */
     suspend fun searchTasks(
         keyword: String?,
@@ -98,55 +125,37 @@ class TaskRepository(
         val queryBuilder = StringBuilder("SELECT * FROM tasks WHERE 1=1")
         val args = mutableListOf<Any>()
 
-        // Thêm điều kiện tìm kiếm theo từ khóa
+        // Thêm điều kiện tìm kiếm theo từ khóa (nếu có)
         if (!keyword.isNullOrBlank()) {
             queryBuilder.append(" AND (title LIKE ? OR description LIKE ?)")
             args.add("%$keyword%")
             args.add("%$keyword%")
         }
 
-        // Thêm điều kiện lọc theo ngày bắt đầu
+        // Thêm điều kiện lọc theo ngày bắt đầu (nếu có)
         if (startDate != null) {
             queryBuilder.append(" AND deadline >= ?")
             args.add(startDate)
         }
 
-        // Thêm điều kiện lọc theo ngày kết thúc
+        // Thêm điều kiện lọc theo ngày kết thúc (nếu có)
         if (endDate != null) {
             queryBuilder.append(" AND deadline <= ?")
             args.add(endDate)
         }
 
-        // Thêm điều kiện lọc theo danh mục
+        // Thêm điều kiện lọc theo danh mục (nếu có)
         if (!categories.isNullOrEmpty()) {
-            queryBuilder.append(" AND category IN (")
-            // Thêm các placeholder '?' cho mỗi danh mục một cách an toàn
-            queryBuilder.append(categories.joinToString(separator = ",") { "?" })
-            queryBuilder.append(")")
+            // Xây dựng chuỗi placeholder (?,?,?) một cách an toàn
+            val placeholders = categories.joinToString(separator = ",") { "?" }
+            queryBuilder.append(" AND category IN ($placeholders)")
             args.addAll(categories)
         }
 
+        // Tạo và thực thi truy vấn SQL thô
         val query = SimpleSQLiteQuery(queryBuilder.toString(), args.toTypedArray())
         return taskDao.searchTasksRaw(query)
     }
 
-    /**
-     * Xóa một phân loại.
-     * @param category Đối tượng Category cần xóa.
-     */
-    suspend fun deleteCategory(category: Category) {
-        categoryDao.deleteCategory(category)
-    }
-
-    /**
-     * Cập nhật phân loại cho một danh sách các công việc.
-     * Dùng để chuyển các công việc từ phân loại bị xóa sang một phân loại mặc định.
-     * @param tasks Danh sách các công việc cần cập nhật.
-     * @param newCategory Tên phân loại mới.
-     */
-    suspend fun updateCategoryForTasks(tasks: List<Task>, newCategory: String) {
-        tasks.forEach { task ->
-            taskDao.updateTask(task.copy(category = newCategory))
-        }
-    }
+    //endregion
 }

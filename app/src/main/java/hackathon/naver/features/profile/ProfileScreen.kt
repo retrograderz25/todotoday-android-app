@@ -11,103 +11,115 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import hackathon.naver.R
 import hackathon.naver.util.SettingsDataStore
 import kotlinx.coroutines.launch
 
-//region 1. COMPOSABLE MÀN HÌNH CHÍNH (MAIN SCREEN COMPOSABLE)
+// =================================================================================
+// COMPOSABLE MÀN HÌNH CHÍNH
+// =================================================================================
 
-/**
- * Composable chính cho màn hình Hồ sơ (Profile).
- * Hiển thị các thông tin thống kê hiệu suất tổng quan và cung cấp lối vào cài đặt.
- *
- * @param viewModel ViewModel cung cấp các chỉ số thống kê.
- * @param settingsDataStore Đối tượng để đọc và lưu cài đặt giao diện (chủ đề).
- * @param onNavigateToStats Callback để điều hướng đến màn hình thống kê chi tiết.
- */
 @Composable
 fun ProfileScreen(
     viewModel: ProfileViewModel,
     settingsDataStore: SettingsDataStore,
     onNavigateToStats: () -> Unit
 ) {
-    // --- LẮNG NGHE STATE ---
     val uiState by viewModel.uiState.collectAsState()
-    // Lấy trạng thái chủ đề hiện tại từ DataStore, giá trị ban đầu là "System".
     val themeState by settingsDataStore.getTheme.collectAsState(initial = "System")
-    val coroutineScope = rememberCoroutineScope()
     var showThemeDialog by remember { mutableStateOf(false) }
 
-    // --- XỬ LÝ DIALOG ---
     if (showThemeDialog) {
+        val coroutineScope = rememberCoroutineScope()
         ThemeSelectionDialog(
             currentTheme = themeState,
             onDismiss = { showThemeDialog = false },
             onThemeSelected = { newTheme ->
                 coroutineScope.launch {
                     settingsDataStore.saveTheme(newTheme)
-                    showThemeDialog = false // Tự động đóng dialog sau khi lưu
+                    showThemeDialog = false
                 }
             }
         )
     }
 
-    // --- BỐ CỤC GIAO DIỆN ---
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // --- Khu vực Tổng quan Hiệu suất ---
         item {
-            SectionHeader("Tổng quan Hiệu suất")
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                StatCard(
-                    label = "Hệ số Trì hoãn",
-                    value = "%.1fx".format(uiState.procrastinationCoefficient),
-                    modifier = Modifier.weight(1f)
-                )
-                StatCard(
-                    label = "Hoàn thành tuần này",
-                    value = "${uiState.tasksCompletedThisWeek} tasks",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Xem thống kê chi tiết →",
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onNavigateToStats)
-                    .padding(all = 8.dp)
-            )
+            PerformanceSection(uiState, onNavigateToStats)
         }
-
-        // --- Khu vực Cài đặt ---
         item {
-            Divider(modifier = Modifier.padding(vertical = 4.dp))
-            Spacer(modifier = Modifier.height(8.dp))
-            SectionHeader("Cài đặt Giao diện")
-            SettingItem(
-                title = "Chủ đề",
-                selectedValue = themeState,
-                onClick = { showThemeDialog = true }
-            )
+            SettingsSection(themeState) { showThemeDialog = true }
         }
     }
 }
 
-//endregion
+// =================================================================================
+// CÁC COMPOSABLE CẤU TRÚC PHỤ
+// =================================================================================
 
+@Composable
+private fun PerformanceSection(
+    uiState: ProfileUiState,
+    onNavigateToStats: () -> Unit
+) {
+    SectionHeader(title = stringResource(id = R.string.profile_section_performance))
+    Spacer(modifier = Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        StatCard(
+            label = stringResource(id = R.string.profile_stat_procrastination),
+            value = "%.1fx".format(uiState.procrastinationCoefficient),
+            modifier = Modifier.weight(1f)
+        )
+        StatCard(
+            label = stringResource(id = R.string.profile_stat_completed_week),
+            value = "${uiState.tasksCompletedThisWeek}",
+            modifier = Modifier.weight(1f)
+        )
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    Text(
+        text = stringResource(id = R.string.profile_view_detailed_stats),
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onNavigateToStats).padding(all = 8.dp)
+    )
+}
 
-//region 2. CÁC COMPOSABLE CON (CHILD COMPOSABLES)
+@Composable
+private fun SettingsSection(
+    currentTheme: String,
+    onThemeClick: () -> Unit
+) {
+    Divider(modifier = Modifier.padding(vertical = 4.dp))
+    Spacer(modifier = Modifier.height(8.dp))
+    SectionHeader(title = stringResource(id = R.string.profile_section_settings))
 
-/** Một Composable đơn giản để hiển thị tiêu đề cho một khu vực (section). */
+    val themeDisplayValue = when (currentTheme) {
+        "Light" -> stringResource(id = R.string.theme_light)
+        "Dark" -> stringResource(id = R.string.theme_dark)
+        else -> stringResource(id = R.string.theme_system)
+    }
+
+    SettingItem(
+        title = stringResource(id = R.string.profile_setting_theme),
+        selectedValue = themeDisplayValue,
+        onClick = onThemeClick
+    )
+}
+
+// =================================================================================
+// CÁC COMPOSABLE CON (UI Components)
+// =================================================================================
+
 @Composable
 private fun SectionHeader(title: String) {
     Text(
@@ -118,7 +130,6 @@ private fun SectionHeader(title: String) {
     )
 }
 
-/** Một Composable dạng thẻ để hiển thị một chỉ số thống kê. */
 @Composable
 private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
     Card(modifier = modifier) {
@@ -133,50 +144,36 @@ private fun StatCard(label: String, value: String, modifier: Modifier = Modifier
     }
 }
 
-/** Một Composable để hiển thị một mục cài đặt có thể nhấn vào. */
 @Composable
 private fun SettingItem(title: String, selectedValue: String, onClick: () -> Unit) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(selectedValue, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(Icons.Default.ChevronRight, contentDescription = "Navigate")
+        Icon(Icons.Default.ChevronRight, contentDescription = stringResource(id = R.string.cd_navigate_forward))
     }
 }
 
-/**
- * Composable hiển thị một Dialog cho phép người dùng chọn chủ đề (Sáng, Tối, Hệ thống).
- *
- * @param currentTheme Chủ đề hiện tại đang được lưu ("Light", "Dark", "System").
- * @param onDismiss Callback khi người dùng muốn đóng dialog.
- * @param onThemeSelected Callback trả về chủ đề mới được chọn ("Light", "Dark", "System").
- */
 @Composable
 private fun ThemeSelectionDialog(
     currentTheme: String,
     onDismiss: () -> Unit,
     onThemeSelected: (String) -> Unit
 ) {
-    // Ánh xạ giữa giá trị lưu trữ ("System") và văn bản hiển thị ("Theo hệ thống").
-    val themesToDisplay = listOf("Sáng", "Tối", "Theo hệ thống")
-    val displayToValueMap = mapOf("Sáng" to "Light", "Tối" to "Dark", "Theo hệ thống" to "System")
-    val valueToDisplayMap = mapOf("Light" to "Sáng", "Dark" to "Tối", "System" to "Theo hệ thống")
+    val themeDisplayOptions = stringArrayResource(id = R.array.theme_options)
+    val themeValueOptions = listOf("Light", "Dark", "System") // Giá trị thực tế để lưu
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Chọn chủ đề") },
+        title = { Text(stringResource(id = R.string.theme_dialog_title)) },
         text = {
-            // selectableGroup cho phép các dịch vụ hỗ trợ nhận biết đây là một nhóm các lựa chọn duy nhất.
             Column(Modifier.selectableGroup()) {
-                themesToDisplay.forEach { themeText ->
-                    val themeValue = displayToValueMap[themeText]!!
+                themeDisplayOptions.forEachIndexed { index, themeText ->
+                    val themeValue = themeValueOptions[index]
                     val isSelected = currentTheme == themeValue
                     Row(
                         Modifier
@@ -190,10 +187,7 @@ private fun ThemeSelectionDialog(
                             .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadioButton(
-                            selected = isSelected,
-                            onClick = null // onClick được xử lý bởi modifier `selectable`
-                        )
+                        RadioButton(selected = isSelected, onClick = null)
                         Text(
                             text = themeText,
                             style = MaterialTheme.typography.bodyLarge,
@@ -204,9 +198,7 @@ private fun ThemeSelectionDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Đóng") }
+            TextButton(onClick = onDismiss) { Text(stringResource(id = R.string.action_close)) }
         }
     )
 }
-
-//endregion
