@@ -174,7 +174,7 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
         if (allTasks.isEmpty()) return emptyList()
 
         val now = LocalDate.now()
-        val groupOrder = listOf("Chưa hoàn thành", "Hôm nay", "Ngày mai", "Tuần này", "Tuần tới", "Tháng ${now.monthValue}", "Sau này")
+        val groupOrder = listOf("Chưa hoàn thành", "Hôm nay", "Ngày mai", "Tuần này", "Tuần tới", "Tháng ${now.monthValue}", "Sau này", "Cũ")
         val groupedTasks = allTasks.groupBy { getTaskGroupKey(it, now) }
         val timelineItems = mutableListOf<TimelineItem>()
 
@@ -210,7 +210,9 @@ class AllTasksViewModel(val repository: TaskRepository) : ViewModel() {
         val endOfNextWeek = endOfWeek.plusWeeks(1)
         val endOfMonth = now.withDayOfMonth(now.lengthOfMonth())
 
+
         return when {
+            taskDate.isBefore(now) && task.status == "DONE" -> "Cũ"
             taskDate.isBefore(now) && task.status != "DONE" -> "Chưa hoàn thành"
             taskDate.isEqual(now) -> "Hôm nay"
             taskDate.isEqual(tomorrow) -> "Ngày mai"

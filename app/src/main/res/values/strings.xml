@@ -57,6 +57,8 @@
     <string name="schedule_view_all_tasks">Tất cả Nhiệm vụ</string>
     <string name="snackbar_task_deleted">Đã xóa \'%1$s\'</string>
     <string name="snackbar_action_undo">HOÀN TÁC</string>
+    <string name="timeline_group_old">Cũ</string>
+    <string name="timeline_group_overdue">Chưa hoàn thành</string>
 
     <!-- Tooltips & Stats Chips -->
     <string name="stats_chip_remaining_today">Còn lại trong ngày</string>

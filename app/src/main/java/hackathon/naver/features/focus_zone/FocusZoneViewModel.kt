@@ -192,8 +192,8 @@ class FocusZoneViewModel(private val repository: TaskRepository) : ViewModel() {
         // không phải là màu chung của theme.
         return tasks.map { task ->
             task.toDisplayInfo(
-                warningColor = AccentYellow, // AccentYellow
-                errorColor = ErrorRed,   // ErrorRed
+                warningColor = WarningOrange,
+                errorColor = ErrorRed,
                 starIcon = Icons.Filled.Star,
                 fireIcon = Icons.Filled.LocalFireDepartment
             )

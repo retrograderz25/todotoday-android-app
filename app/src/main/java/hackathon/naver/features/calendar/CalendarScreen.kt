@@ -28,6 +28,8 @@ import hackathon.naver.data.local.entity.Task
 import hackathon.naver.features.all_tasks.AllTasksViewModel
 import hackathon.naver.features.shared.toDisplayInfo
 import hackathon.naver.ui.components.SwipeableTask
+import hackathon.naver.ui.theme.IndicatorTeal
+import hackathon.naver.ui.theme.Neutral2_Charcoal
 import hackathon.naver.util.DateFormatter
 import io.github.boguszpawlowski.composecalendar.SelectableCalendar
 import io.github.boguszpawlowski.composecalendar.day.DayState
@@ -47,7 +49,8 @@ import java.util.Calendar
 @Composable
 fun CalendarScreen(
     viewModel: AllTasksViewModel,
-    onTaskClick: (Task) -> Unit
+    onTaskClick: (Task) -> Unit,
+    isDarkTheme: Boolean
 ) {
     // --- State & Derived State ---
     val allTasks by viewModel.allTasks.collectAsStateWithLifecycle()
@@ -66,11 +69,11 @@ fun CalendarScreen(
 
     // --- Bố cục UI ---
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        val calendarModifier = if (isSystemInDarkTheme()) {
+        val calendarModifier = if (isDarkTheme) {
             Modifier
                 .padding(12.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceTint) // Sử dụng surfaceTint cho DarkMode
+                .background(Neutral2_Charcoal)
         } else {
             Modifier
                 .padding(all = 12.dp) // Giữ padding cho LightMode để nhất quán

@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,8 +47,9 @@ import hackathon.naver.features.shared.TimelineTaskListView
 import hackathon.naver.features.shared.toDisplayInfo
 import hackathon.naver.features.stats.StatsViewModel
 import hackathon.naver.navigation.AppRoutes
-import hackathon.naver.ui.theme.SuccessGreen
+import hackathon.naver.ui.theme.*
 import hackathon.naver.util.SettingsDataStore
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 // =================================================================================
 // ĐỊNH NGHĨA ĐIỀU HƯỚNG
@@ -87,7 +89,7 @@ fun MainScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            MainTopAppBar(bottomNavController, allTasksViewModel, sharedAppBarViewModel)
+            MainTopAppBar(bottomNavController, allTasksViewModel, sharedAppBarViewModel, focusZoneViewModel)
         },
         floatingActionButton = {
             MainFloatingActionButton(bottomNavController, mainNavController)
@@ -117,7 +119,8 @@ fun MainScreen(
 private fun MainTopAppBar(
     bottomNavController: NavHostController,
     allTasksViewModel: AllTasksViewModel,
-    sharedAppBarViewModel: SharedAppBarViewModel
+    sharedAppBarViewModel: SharedAppBarViewModel,
+    focusZoneViewModel: FocusZoneViewModel
 ) {
     val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -141,7 +144,23 @@ private fun MainTopAppBar(
                 colors = appBarColors
             )
         }
-        is BottomBarScreen.Profile, is BottomBarScreen.FocusZone, is BottomBarScreen.Calendar -> {
+        is BottomBarScreen.FocusZone -> {
+            // Lắng nghe trạng thái isShowingInbox từ FocusZoneViewModel
+            val focusZoneUiState by focusZoneViewModel.uiState.collectAsStateWithLifecycle()
+
+            val appBarTitle = if (focusZoneUiState.isShowingInbox) {
+                "Inbox"
+            } else {
+                stringResource(id = currentScreen.titleResId)
+            }
+
+            DynamicAppBar(
+                viewModel = sharedAppBarViewModel,
+                title = appBarTitle,
+                colors = appBarColors
+            )
+        }
+        is BottomBarScreen.Profile, is BottomBarScreen.Calendar -> {
             if (currentScreen != null) {
                 DynamicAppBar(
                     viewModel = sharedAppBarViewModel,
@@ -165,7 +184,7 @@ private fun MainFloatingActionButton(
     if (currentRoute == BottomBarScreen.FocusZone.route || currentRoute == BottomBarScreen.Schedule.route) {
         SmallFloatingActionButton(
             onClick = { mainNavController.navigate(AppRoutes.SEARCH) },
-                containerColor = MaterialTheme.colorScheme.surfaceDim,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
             elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp)
         ) {
             Icon(Icons.Default.Search, stringResource(id = R.string.cd_search_tasks))
@@ -187,6 +206,13 @@ private fun MainContentNavHost(
     val warningColor = MaterialTheme.colorScheme.tertiary
     val errorColor = MaterialTheme.colorScheme.error
 
+    val themeState by settingsDataStore.getTheme.collectAsState(initial = "System")
+    val useDarkTheme = when (themeState) {
+        "Light" -> false
+        "Dark" -> true
+        else -> isSystemInDarkTheme()
+    }
+
     NavHost(
         navController = bottomNavController,
         startDestination = BottomBarScreen.FocusZone.route,
@@ -207,7 +233,7 @@ private fun MainContentNavHost(
             }
         }
         composable(BottomBarScreen.Calendar.route) {
-            CalendarScreen(allTasksViewModel, onTaskClick)
+            CalendarScreen(allTasksViewModel, onTaskClick, useDarkTheme)
         }
         composable(BottomBarScreen.Profile.route) {
             val profileViewModel: ProfileViewModel = viewModel(factory = object : ViewModelProvider.Factory {
@@ -309,22 +335,23 @@ private fun DynamicAppBar(viewModel: SharedAppBarViewModel, title: String, color
                 if (uiState.remainingToday > 0) {
                     StatChip(uiState.remainingToday, stringResource(R.string.stats_chip_remaining_today),
                         containerColor = MaterialTheme.colorScheme.tertiary,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        borderColor = MaterialTheme.colorScheme.tertiary
+                        contentColor = Neutral5_White,
+                        borderColor = WarningOrange
                     )
                 }
                 if (uiState.completedToday > 0) {
                     StatChip(uiState.completedToday, stringResource(R.string.stats_chip_completed_today),
-                        containerColor = SuccessGreen,
-                        contentColor = MaterialTheme.colorScheme.primaryContainer,
-                        borderColor = SuccessGreen
+                        containerColor = IndicatorTeal,
+//                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        contentColor = Neutral5_White,
+                        borderColor = IndicatorTeal
                     )
                 }
                 if (uiState.overdue > 0) {
                     StatChip(uiState.overdue, stringResource(R.string.stats_chip_overdue),
                         containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        borderColor = MaterialTheme.colorScheme.error
+                        contentColor = Neutral5_White,
+                        borderColor = ErrorRed
                     )
                 }
             }
@@ -342,7 +369,7 @@ private fun StatChip(value: Int, tooltipText: String, containerColor: Color, con
         state = rememberTooltipState()
     ) {
         Box(
-            modifier = Modifier.height(32.dp).border(1.5.dp, borderColor, CircleShape)
+            modifier = Modifier.height(32.dp).border(2.dp, borderColor, CircleShape)
                 .background(containerColor, CircleShape).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center
         ) {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,7 +100,11 @@ private fun SettingsSection(
     currentTheme: String,
     onThemeClick: () -> Unit
 ) {
-    Divider(modifier = Modifier.padding(vertical = 4.dp))
+    HorizontalDivider(
+        modifier = Modifier.padding(vertical = 4.dp),
+        thickness = DividerDefaults.Thickness,
+        color = DividerDefaults.color
+    )
     Spacer(modifier = Modifier.height(8.dp))
     SectionHeader(title = stringResource(id = R.string.profile_section_settings))
 

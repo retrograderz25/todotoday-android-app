@@ -2,58 +2,33 @@ package hackathon.naver.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-/*
- * -------------------------------------------------
- * BẢNG MÀU CỦA ỨNG DỤNG
- * -------------------------------------------------
- * File này định nghĩa tất cả các màu sắc được sử dụng trong toàn bộ ứng dụng,
- * được tổ chức theo từng mục đích sử dụng cụ thể.
- */
+// =================================================================================
+// HỆ THỐNG MÀU SẮC CHUẨN - "Vibrant Minimalism"
+// =================================================================================
+// Triết lý: Năng động, Sạch sẽ, Dễ đọc, và có Hệ thống phân cấp rõ ràng.
 
+// --- Bảng màu Thương hiệu (Brand Palette) ---
+val RoyalBlue = Color(0xFF4285F4)       // Xanh Google - Năng động, hiện đại
+val RoyalBlueDarker = Color(0xFF0D47A1)  // Xanh đậm hơn cho các thành phần con
+val SunshineYellow = Color(0xFFFFC107)  // Vàng Năng lượng
+val YellowDarker = Color(0xFFF57F17)    // Vàng đậm hơn cho chữ trên nền vàng
 
-// --- Bảng màu thương hiệu (Brand Palette) ---
+// --- Bảng màu Trung tính - Nền tảng của sự Tối giản (Neutral Palette) ---
+val Neutral0_Black = Color(0xFF121212)    // Đen (Chữ chính, thành phần đậm)
+val Neutral1_Graphite = Color(0xFF5F6368) // Than chì (Chữ phụ, viền)
+val Neutral2_Charcoal = Color(0xFFDADCE0) // Than (Viền nhẹ, ngăn cách)
+val Neutral3_Grey = Color(0xFFF1F3F4)    // Xám Bạc (Bề mặt container thấp)
+val Neutral4_Silver = Color(0xFFF8F9FA)    // Bạc (Nền ứng dụng)
+val Neutral5_White = Color(0xFFFFFFFF)     // Trắng (Bề mặt chính)
+val Neutral6_Blue = Color(0xFFd6e6f6)
 
-/** Màu xanh dương đậm, là màu chủ đạo của ứng dụng (đặc biệt trong Light Mode). */
-val PrimaryBlue = Color(0xFF0D47A1)
+// --- Bảng màu Chức năng (Functional Colors) ---
+val SuccessGreen = Color(0xFF34A853)
+val WarningOrange = Color(0xFFFBBC05)
+val ErrorRed = Color(0xFFEA4335)
 
-/** Màu vàng hổ phách, dùng làm màu nhấn (accent) cho các yếu tố cần nổi bật. */
-val AccentYellow = Color(0xFFFFC107)
-
-
-// --- Bảng màu cho Giao diện Sáng (Light Theme) ---
-
-/** Màu nền chính cho giao diện sáng, có sắc kem nhẹ. */
-val BackgroundCream = Color(0xFFF5F5F5)
-
-/** Màu trắng tinh, sử dụng cho các bề mặt như Card, Dialog. */
-val SurfaceWhite = Color(0xFFFFFFFF)
-
-/** Màu văn bản chính trên nền sáng, là màu đen than. */
-val TextPrimary = Color(0xFF212121)
-
-
-// --- Bảng màu cho Giao diện Tối (Dark Theme) ---
-
-/** Màu xanh dương sáng hơn, đảm bảo độ tương phản tốt trên nền tối. */
-val PrimaryBlueLight = Color(0xFF5C9BFF)
-
-/** Màu nền chính cho giao diện tối, là màu xám than rất đậm. */
-val DarkBackground = Color(0xFF1A1C20)
-
-/** Màu cho các bề mặt (Card, Dialog) trong giao diện tối, sáng hơn nền một chút. */
-val DarkSurface = Color(0xFF24272C)
-
-/** Màu văn bản chính trên nền tối, là màu trắng ngà để dịu mắt hơn. */
-val TextOnDark = Color(0xFFE0E0E0)
-
-
-// --- Bảng màu chức năng (Functional Colors) ---
-
-/** Màu xanh lá, biểu thị trạng thái thành công. */
-val SuccessGreen = Color(0xFF4CAF50)
-
-/** Màu cam, biểu thị trạng thái cảnh báo. */
-val WarningOrange = Color(0xFFFB8C00)
-
-/** Màu đỏ, biểu thị trạng thái lỗi. */
-val ErrorRed = Color(0xFFD32F2F)
+// Bảng màu CHỈ BÁO (Indicator Palette) - MỚI
+// Được tối ưu để hiển thị cùng nhau và trên nền Primary
+val IndicatorYellow = Color(0xFFFFC107)      // Vàng nắng (Giữ nguyên, màu này vẫn hoạt động tốt)
+val IndicatorTeal = Color(0xFF00BFA5)        // Xanh Teal/Ngọc lam - Một màu xanh lá có tông lạnh, hiện đại
+val IndicatorRed = Color(0xFFF44336)         // Đỏ cà chua - Một màu đỏ tươi, bớt chói hơn màu cũ
