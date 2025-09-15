@@ -27,8 +27,7 @@ val SuccessGreen = Color(0xFF34A853)
 val WarningOrange = Color(0xFFFBBC05)
 val ErrorRed = Color(0xFFEA4335)
 
-// Bảng màu CHỈ BÁO (Indicator Palette) - MỚI
-// Được tối ưu để hiển thị cùng nhau và trên nền Primary
-val IndicatorYellow = Color(0xFFFFC107)      // Vàng nắng (Giữ nguyên, màu này vẫn hoạt động tốt)
-val IndicatorTeal = Color(0xFF00BFA5)        // Xanh Teal/Ngọc lam - Một màu xanh lá có tông lạnh, hiện đại
-val IndicatorRed = Color(0xFFF44336)         // Đỏ cà chua - Một màu đỏ tươi, bớt chói hơn màu cũ
+// --- Bảng màu CHỈ BÁO (Indicator Palette) ---
+val IndicatorYellow = Color(0xFFFFC107)
+val IndicatorTeal = Color(0xFF00BFA5)
+val IndicatorRed = Color(0xFFF44336)

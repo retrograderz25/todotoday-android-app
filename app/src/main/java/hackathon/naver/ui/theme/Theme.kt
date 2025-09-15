@@ -8,18 +8,29 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-// (DarkColorScheme giữ nguyên cấu trúc cũ để đảm bảo không có lỗi,
-// có thể được refactor tương tự trong một User Story khác)
+// =================================================================================
+// ĐỊNH NGHĨA BẢNG MÀU (COLOR SCHEMES)
+// =================================================================================
+
+/**
+ * Bảng màu tùy chỉnh cho Giao diện Tối (Dark Theme)
+ */
 private val DarkColorScheme = darkColorScheme(
-    primary = RoyalBlue, onPrimary = Neutral5_White,
-    secondary = RoyalBlue, onSecondary = Neutral5_White,
+    primary = RoyalBlue,
+    onPrimary = Neutral5_White,
+    secondary = RoyalBlue,
+    onSecondary = Neutral5_White,
     secondaryContainer = Neutral6_Blue,
     onSecondaryContainer = Neutral0_Black,
-    tertiary = SunshineYellow, onTertiary = Neutral0_Black,
-    background = Color(0xFF121212), onBackground = Neutral5_White,
-    surface = Color(0xFF1E1E1E), onSurface = Neutral5_White,
+    tertiary = SunshineYellow,
+    onTertiary = Neutral0_Black,
+    background = Color(0xFF121212),
+    onBackground = Neutral5_White,
+    surface = Color(0xFF1E1E1E),
+    onSurface = Neutral5_White,
     onSurfaceVariant = Neutral3_Grey,
-    error = ErrorRed, onError = Neutral5_White,
+    error = ErrorRed,
+    onError = Neutral5_White,
 )
 
 
@@ -75,11 +86,13 @@ private val LightColorScheme = lightColorScheme(
     outlineVariant = Neutral3_Grey,
     scrim = Neutral0_Black.copy(alpha = 0.5f),
     surfaceTint = RoyalBlue,
-
-    // Các tham số còn lại giữ giá trị mặc định được tính toán bởi Material 3
     surfaceBright = Neutral4_Silver,
     surfaceDim = Neutral4_Silver
 )
+
+// =================================================================================
+// ÁP DỤNG THEME
+// =================================================================================
 
 @Composable
 fun AppTheme(
@@ -87,7 +100,7 @@ fun AppTheme(
     dynamicColor: Boolean = false, // Đã tắt để đảm bảo màu thương hiệu nhất quán
     content: @Composable () -> Unit
 ) {
-    // Chúng ta tạm thời không dùng dynamic color để áp dụng bảng màu tùy chỉnh
+    // Lựa chọn bảng màu phù hợp dựa trên trạng thái darkTheme.
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     MaterialTheme(
