@@ -19,7 +19,7 @@
 
 ## 🎥 Demo Video
 **Demo video link (≤ 2 minutes):**  
-[Video Demo Here]()    
+[Video Demo Here](https://youtube.com/shorts/AaN01N68cjk)    
 
 ## 💻 Project Introduction
 
